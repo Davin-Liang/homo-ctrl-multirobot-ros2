@@ -36,6 +36,8 @@ class PlotPaperFiguresTest(unittest.TestCase):
             "artstein_only_trial_dir",
             "forward_only_trial_dir",
             "artstein_forward_trial_dir",
+            "6d_map_hpc_artstein(only_artstein0.35)_20261023_104140",
+            "6d_map_hpc_artstein(only_forward0.3)_20261023_112501",
             "homogeneous_vs_linear_xy.png",
             "homogeneous_vs_linear_position_error.png",
             "homogeneous_vs_linear_velocity_error.png",
@@ -46,6 +48,10 @@ class PlotPaperFiguresTest(unittest.TestCase):
             "four_compensation_yaw_error.png",
         ):
             self.assertIn(required, source)
+        self.assertNotIn(
+            "6d_map_artstein(only_artstein)_20260928_153858", source)
+        self.assertNotIn(
+            "6d_map_artstein(only_forward)_20260928_165352", source)
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@
 homogeneous_trial_dir = '6d_artstein_no_forw_vs_forw_20260922_112130';
 linear_trial_dir = '6d_artstein_lpc_vs_hpc(no_fora)_20260922_150051';
 no_compensation_trial_dir = '6d_map_artstein(no_artstein_no_forward)_20260928_152026';
-artstein_only_trial_dir = '6d_map_artstein(only_artstein)_20260928_153858';
-forward_only_trial_dir = '6d_map_artstein(only_forward)_20260928_165352';
+artstein_only_trial_dir = '6d_map_hpc_artstein(only_artstein0.35)_20261023_104140';
+forward_only_trial_dir = '6d_map_hpc_artstein(only_forward0.3)_20261023_112501';
 artstein_forward_trial_dir = '6d_artstein_no_forw_vs_forw_20260922_112130';
 font_size = 14;  % 图例、坐标轴刻度及标签的统一字号（pt）。
 line_width = 2.0;  % 所有轨迹与误差曲线的统一线宽。
