@@ -4,7 +4,7 @@ formation_point_count = 4;
 steady_window_s = 10.0;
 script_dir = fileparts(mfilename('fullpath'));
 
-nu_values = [-1.0, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0.0];
+nu_values = [-1.0, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1];
 trial_groups = {
     {'6d_artstein_no_forw_vs_forw_20260922_112130', '6d_artstein_no_forw_vs_forw_20260922_112637', '6d_artstein_no_forw_vs_forw_20260922_113126'};
     {'6d_artstein_nu-0.9(no_fora)_20260922_161938', '6d_artstein_nu-0.9(no_fora)_20260922_162215', '6d_artstein_nu-0.9(no_fora)_20260922_162535'};
@@ -16,7 +16,6 @@ trial_groups = {
     {'6d_artstein_no_forward_nu-0.3_20260928_172716', '6d_artstein_no_forward_nu-0.3_20260928_172953', '6d_artstein_no_forward_nu-0.3_20260928_173238'};
     {'6d_artstein_no_forward_nu-0.2_20260928_201610', '6d_artstein_no_forward_nu-0.2_20260928_201956', '6d_artstein_no_forward_nu-0.2_20260928_202222'};
     {'6d_artstein_no_forward_nu-0.1_20260928_202437', '6d_artstein_no_forward_nu-0.1_20260928_202638', '6d_artstein_no_forward_nu-0.1_20260928_202854'};
-    {'6d_artstein_no_forward_nu-0_20260928_203052', '6d_artstein_no_forward_nu-0_20260928_203325', '6d_artstein_no_forward_nu-0_20260928_203536'};
 };
 homogeneity_groups = repmat(struct('nu', 0.0, 'trials', {{}}), ...
     1, numel(nu_values));

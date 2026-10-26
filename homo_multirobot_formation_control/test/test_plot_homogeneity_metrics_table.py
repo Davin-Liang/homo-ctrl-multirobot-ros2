@@ -15,7 +15,7 @@ class PlotHomogeneityMetricsTableTest(unittest.TestCase):
         source = SCRIPT.read_text(encoding='utf-8')
         required = (
             'homogeneity_groups', '-1.0', '-0.9', '-0.8', '-0.7', '-0.6',
-            '-0.5', '-0.4', '-0.3', '-0.2', '-0.1', '0.0',
+            '-0.5', '-0.4', '-0.3', '-0.2', '-0.1',
             'full_position_mae', 'steady_position_mae',
             'full_yaw_rms', 'steady_yaw_rms',
             'full_velocity_mae', 'steady_velocity_mae',
@@ -44,6 +44,7 @@ class PlotHomogeneityMetricsTableTest(unittest.TestCase):
         self.assertNotIn('homogeneity_metrics_table.pdf', source)
         self.assertNotIn('full_distance_mae', source)
         self.assertNotIn('steady_distance_mae', source)
+        self.assertNotIn('6d_artstein_no_forward_nu-0_', source)
 
 
 if __name__ == '__main__':
