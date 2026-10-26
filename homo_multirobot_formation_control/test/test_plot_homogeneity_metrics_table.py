@@ -16,11 +16,12 @@ class PlotHomogeneityMetricsTableTest(unittest.TestCase):
         required = (
             'homogeneity_groups', '-1.0', '-0.9', '-0.8', '-0.7', '-0.6',
             '-0.5', '-0.4', '-0.3', '-0.2', '-0.1', '0.0',
-            'full_distance_mae', 'steady_distance_mae',
+            'full_position_mae', 'steady_position_mae',
             'full_yaw_rms', 'steady_yaw_rms',
             'full_velocity_mae', 'steady_velocity_mae',
             'read_trial_metrics', 'wrap_to_pi',
-            'time_s', 'distance_m', 'leader_vx_map_ms', 'leader_vy_map_ms',
+            'time_s', 'leader_x_m', 'leader_y_m', 'follower_x_m',
+            'follower_y_m', 'leader_vx_map_ms', 'leader_vy_map_ms',
             'follower_vx_map_ms', 'follower_vy_map_ms', 'leader_yaw_rad',
             'follower_yaw_rad', 'steady_window_s', 'std(', 'summary_table',
             'repmat(struct', 'numel(group.trials) ~= 3',
@@ -29,16 +30,20 @@ class PlotHomogeneityMetricsTableTest(unittest.TestCase):
             'homogeneity_metrics_table.csv',
             'writecell(export_cells, xlsx_path)',
             "writecell(export_cells, csv_path, 'Encoding', 'UTF-8')",
-            '中文指标', '全程距离 MAE (m)', '末 10 s 距离 MAE (m)',
+            '中文指标', '全程位置误差 MAE (m)', '末 10 s 位置误差 MAE (m)',
             '全程相对航向 RMS (rad)', '末 10 s 相对航向 RMS (rad)',
             '全程速度差 MAE (m/s)', '末 10 s 速度差 MAE (m/s)',
-            "'%.4f ± %.4f'",
+            "'%.4f ± %.4f'", 'nearest_formation_position_error',
+            'candidate_offsets', 'cos(angles)', 'sin(angles)',
+            'min(candidate_errors, [], 2)',
         )
         for token in required:
             self.assertIn(token, source)
         self.assertNotIn('exportgraphics', source)
         self.assertNotIn('homogeneity_metrics_table.png', source)
         self.assertNotIn('homogeneity_metrics_table.pdf', source)
+        self.assertNotIn('full_distance_mae', source)
+        self.assertNotIn('steady_distance_mae', source)
 
 
 if __name__ == '__main__':

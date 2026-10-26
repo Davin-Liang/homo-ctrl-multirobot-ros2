@@ -1,5 +1,6 @@
-% 汇总不同齐次度无前馈实物试验的六项编队指标，并导出可编辑表格。
-ideal_radius_m = 1.0;
+% 汇总不同齐次度实物试验的六项编队指标，并导出可编辑表格。
+formation_radius_m = 1.0;
+formation_point_count = 4;
 steady_window_s = 10.0;
 script_dir = fileparts(mfilename('fullpath'));
 
@@ -24,7 +25,7 @@ for group_index = 1:numel(nu_values)
     homogeneity_groups(group_index).trials = trial_groups{group_index};
 end
 
-metric_names = {'full_distance_mae', 'steady_distance_mae', ...
+metric_names = {'full_position_mae', 'steady_position_mae', ...
     'full_yaw_rms', 'steady_yaw_rms', ...
     'full_velocity_mae', 'steady_velocity_mae'};
 
@@ -40,7 +41,8 @@ for group_index = 1:numel(homogeneity_groups)
     values = zeros(3, numel(metric_names));
     for trial_index = 1:3
         values(trial_index, :) = read_trial_metrics(script_dir, ...
-            group.trials{trial_index}, group.nu, ideal_radius_m, steady_window_s);
+            group.trials{trial_index}, group.nu, formation_radius_m, ...
+            formation_point_count, steady_window_s);
     end
     means = mean(values, 1);
     deviations = std(values, 0, 1);
@@ -54,7 +56,7 @@ end
 summary_table = array2table(summary_values, 'VariableNames', metric_names, ...
     'RowNames', row_names);
 disp(summary_table);
-chinese_metric_names = {'全程距离 MAE (m)', '末 10 s 距离 MAE (m)', ...
+chinese_metric_names = {'全程位置误差 MAE (m)', '末 10 s 位置误差 MAE (m)', ...
     '全程相对航向 RMS (rad)', '末 10 s 相对航向 RMS (rad)', ...
     '全程速度差 MAE (m/s)', '末 10 s 速度差 MAE (m/s)'};
 export_cells = [ ...
@@ -69,7 +71,7 @@ writecell(export_cells, csv_path, 'Encoding', 'UTF-8');
 
 
 function metrics = read_trial_metrics(script_dir, trial_dir, group_nu, ...
-    ideal_radius_m, steady_window_s)
+    formation_radius_m, formation_point_count, steady_window_s)
 csv_path = fullfile(script_dir, trial_dir, 'raw.csv');
 if ~isfile(csv_path)
     error('plot_homogeneity_metrics_table:MissingCsv', ...
@@ -77,7 +79,8 @@ if ~isfile(csv_path)
 end
 
 trial = readtable(csv_path);
-required_columns = {'time_s', 'distance_m', ...
+required_columns = {'time_s', 'leader_x_m', 'leader_y_m', ...
+    'follower_x_m', 'follower_y_m', ...
     'leader_vx_map_ms', 'leader_vy_map_ms', ...
     'follower_vx_map_ms', 'follower_vy_map_ms', ...
     'leader_yaw_rad', 'follower_yaw_rad'};
@@ -105,7 +108,10 @@ if any(diff(trial.time_s) < 0)
         'nu=%.1f 文件 %s 的 time_s 未单调递增。', group_nu, csv_path);
 end
 
-distance_error = abs(trial.distance_m - ideal_radius_m);
+position_error = nearest_formation_position_error( ...
+    trial.leader_x_m, trial.leader_y_m, ...
+    trial.follower_x_m, trial.follower_y_m, ...
+    formation_radius_m, formation_point_count);
 yaw_error = wrap_to_pi(trial.follower_yaw_rad - trial.leader_yaw_rad);
 velocity_error = hypot( ...
     trial.follower_vx_map_ms - trial.leader_vx_map_ms, ...
@@ -115,9 +121,23 @@ if ~any(steady_mask)
     steady_mask = true(height(trial), 1);
 end
 
-metrics = [mean(distance_error), mean(distance_error(steady_mask)), ...
+metrics = [mean(position_error), mean(position_error(steady_mask)), ...
     sqrt(mean(yaw_error .^ 2)), sqrt(mean(yaw_error(steady_mask) .^ 2)), ...
     mean(velocity_error), mean(velocity_error(steady_mask))];
+end
+
+
+function position_error = nearest_formation_position_error( ...
+    leader_x, leader_y, follower_x, follower_y, radius, m_p)
+angles = 2.0 * pi * (0:m_p - 1) / m_p;
+candidate_offsets = radius * [cos(angles); sin(angles)];
+relative_position = [follower_x - leader_x, follower_y - leader_y];
+candidate_errors = zeros(numel(leader_x), m_p);
+for target_index = 1:m_p
+    residual = relative_position - candidate_offsets(:, target_index)';
+    candidate_errors(:, target_index) = hypot(residual(:, 1), residual(:, 2));
+end
+position_error = min(candidate_errors, [], 2);
 end
 
 
