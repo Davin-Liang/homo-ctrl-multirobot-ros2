@@ -30,7 +30,8 @@ class PlotPaperFiguresTest(unittest.TestCase):
             "follower_vy_map_ms",
             "leader_yaw_rad",
             "follower_yaw_rad",
-            "ideal_radius_m",
+            "formation_radius_m",
+            "formation_point_count",
             "plot_sample_interval_s",
             "no_compensation_trial_dir",
             "artstein_only_trial_dir",
@@ -46,6 +47,9 @@ class PlotPaperFiguresTest(unittest.TestCase):
             "four_compensation_position_error.png",
             "four_compensation_velocity_error.png",
             "four_compensation_yaw_error.png",
+            "nearest_formation_position_error",
+            "candidate_offsets",
+            "min(candidate_errors, [], 2)",
         ):
             self.assertIn(required, source)
         self.assertNotIn(
