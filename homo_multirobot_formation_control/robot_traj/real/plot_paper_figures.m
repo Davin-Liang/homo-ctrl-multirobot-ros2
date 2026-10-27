@@ -180,7 +180,8 @@ function export_paper_figure(fig, script_dir, png_filename)
 exportgraphics(fig, fullfile(script_dir, png_filename), 'Resolution', 300);
 if ispc
     [~, base_name] = fileparts(png_filename);
-    print(fig, fullfile(script_dir, [base_name, '.emf']), '-dmeta');
+    exportgraphics(fig, fullfile(script_dir, [base_name, '.emf']), ...
+        'ContentType', 'vector');
 else
     warning('plot_paper_figures:EmfUnavailable', ...
         'EMF export requires Windows MATLAB; PNG export completed.');

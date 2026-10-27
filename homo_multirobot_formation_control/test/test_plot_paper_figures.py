@@ -49,7 +49,7 @@ class PlotPaperFiguresTest(unittest.TestCase):
             "four_compensation_yaw_error.png",
             "export_paper_figure",
             "'.emf'",
-            "'-dmeta'",
+            "'ContentType', 'vector'",
             "ispc",
             "nearest_formation_position_error",
             "candidate_offsets",
@@ -60,6 +60,7 @@ class PlotPaperFiguresTest(unittest.TestCase):
             "6d_map_artstein(only_artstein)_20260928_153858", source)
         self.assertNotIn(
             "6d_map_artstein(only_forward)_20260928_165352", source)
+        self.assertNotIn("'-dmeta'", source)
 
 
 if __name__ == "__main__":
