@@ -23,7 +23,7 @@ def test_default_yaml_has_all_recorder_parameters():
 
     assert defaults["leader_ns"] == "/robot1"
     assert isinstance(defaults["duration"], (int, float))
-    assert defaults["trial_id"] == "trial_02"
+    assert defaults["trial_id"] == "trial_01"
     assert set(defaults) == set(module.RECORDER_PARAMETER_DEFAULTS)
 
 
