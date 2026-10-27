@@ -1,0 +1,20 @@
+import unittest
+from pathlib import Path
+
+
+SOURCE = Path(__file__).resolve().parents[1] / "src" / "formation_control_node_6d_delay_mpc.cpp"
+
+
+class TestDelayMpcInterface(unittest.TestCase):
+    def test_node_keeps_dual_state_sources_without_artstein(self):
+        text = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('declare_parameter("state_source", "ekf_tf")', text)
+        self.assertIn('"/odometry/filtered"', text)
+        self.assertIn('"/mocap/pose"', text)
+        self.assertIn("DelayAwareMpc6D", text)
+        self.assertIn("KinematicConstraint", text)
+        self.assertNotIn("ArtsteinPredictorNd", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

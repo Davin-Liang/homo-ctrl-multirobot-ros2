@@ -34,6 +34,7 @@ class SimMotorDelay(Node):
         self.declare_parameter('motor_tau', 0.15)        # 低通滤波时间常数 (s)
         self.declare_parameter('transport_delay', 0.0)   # 纯传输延迟 (s)
         self.declare_parameter('max_accel', 2.0)         # 加速度限幅 (m/s²)
+        self.declare_parameter('max_angular_accel', 0.0) # 0 表示沿用线加速度限制
         self.declare_parameter('rate', 100.0)            # 内部控制频率 (Hz)
 
         self.input_topic = self.get_parameter('input_topic').value
@@ -41,6 +42,7 @@ class SimMotorDelay(Node):
         self.motor_tau = self.get_parameter('motor_tau').value
         self.transport_delay = self.get_parameter('transport_delay').value
         self.max_accel = self.get_parameter('max_accel').value
+        self.max_angular_accel = self.get_parameter('max_angular_accel').value
         self.rate = self.get_parameter('rate').value
 
         if not self.output_topic:
@@ -95,7 +97,8 @@ class SimMotorDelay(Node):
         dv_max = self.max_accel * self.dt
         vx = clamp_rate(vx_raw, self.vx_f, dv_max)
         vy = clamp_rate(vy_raw, self.vy_f, dv_max)
-        omega = clamp_rate(omega_raw, self.omega_f, dv_max)
+        omega_max = (self.max_angular_accel or self.max_accel) * self.dt
+        omega = clamp_rate(omega_raw, self.omega_f, omega_max)
 
         self.vx_f = vx
         self.vy_f = vy

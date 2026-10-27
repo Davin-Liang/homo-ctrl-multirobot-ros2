@@ -103,6 +103,12 @@ ament_target_dependencies(formation_control_node_6d_map_hpc
 target_link_libraries(formation_control_node_6d_map_hpc Eigen3::Eigen)
 install(TARGETS formation_control_node_6d_map_hpc DESTINATION lib/${PROJECT_NAME})
 
+add_executable(formation_control_node_6d_delay_mpc src/main_6d_delay_mpc.cpp src/formation_control_node_6d_delay_mpc.cpp src/delay_aware_mpc_6d.cpp)
+target_include_directories(formation_control_node_6d_delay_mpc PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include/${PROJECT_NAME}> "${OSQP_PREFIX}/include")
+ament_target_dependencies(formation_control_node_6d_delay_mpc rclcpp geometry_msgs nav_msgs tf2 tf2_ros tf2_geometry_msgs)
+target_link_libraries(formation_control_node_6d_delay_mpc Eigen3::Eigen ${osqp_vendor_LIBRARIES})
+install(TARGETS formation_control_node_6d_delay_mpc DESTINATION lib/${PROJECT_NAME})
+
 # ---- 以下目标暂不编译，降低实物 ARM 的内存占用；需要时改为 if(TRUE)。--------
 if(FALSE)
 
@@ -267,6 +273,7 @@ if(BUILD_TESTING)
   target_include_directories(test_delay_aware_mpc_6d PRIVATE include "${OSQP_PREFIX}/include")
   target_link_libraries(test_delay_aware_mpc_6d Eigen3::Eigen ${osqp_vendor_LIBRARIES})
   add_test(NAME test_delay_aware_mpc_6d COMMAND test_delay_aware_mpc_6d)
+  add_test(NAME test_6d_delay_mpc_interface COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/test_6d_delay_mpc_interface.py)
 
   add_test(NAME test_6d_map_hpc_baseline
     COMMAND ${Python3_EXECUTABLE}
