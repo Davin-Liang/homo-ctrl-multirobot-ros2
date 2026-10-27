@@ -13,6 +13,25 @@
     Td: 0.35
     tau: 0.43
     tau_yaw: 0.43
+    q_pos: 32.0
+    q_yaw: 16.0
+    q_vel: 4.0
+    q_omega: 2.0
+    qf_pos: 120.0
+    qf_yaw: 60.0
+    qf_vel: 14.0
+    qf_omega: 7.0
+    r_linear: 0.18
+    r_omega: 0.10
+    r_slew_linear: 1.2
+    r_slew_omega: 0.7
+    max_linear_vel: 0.45
+    max_angular_vel: 0.8
+    slew_linear: 0.03
+    slew_omega: 0.05
+    osqp_eps_abs: 1.0e-5
+    osqp_eps_rel: 1.0e-5
+    osqp_max_iter: 4000
     wheel_radius: 0.03
     base_radius: 0.11
     wheel_max_omega: 20.0
