@@ -38,6 +38,15 @@ double wrap(double value) { return std::atan2(std::sin(value),std::cos(value)); 
 
 bool MpcSolveResult::acceptable() const { return status==OSQP_SOLVED || status==OSQP_SOLVED_INACCURATE; }
 
+struct DelayAwareMpc6D::SolverCache {
+  std::unique_ptr<CscMatrix> p, a;
+  OSQPData data{};
+  OSQPSettings settings{};
+  OSQPWorkspace* work{nullptr};
+  std::vector<c_float> warm;
+  ~SolverCache() { if (work) osqp_cleanup(work); }
+};
+
 MapPolygonTargetSelector::MapPolygonTargetSelector(int m_p,double radius,double tol):tol_(tol) {
   if(m_p<=0 || radius<=0.0 || tol<0.0) throw std::invalid_argument("invalid map polygon");
   for(int i=0;i<m_p;++i) { double a=2.0*M_PI*i/m_p; offsets_.emplace_back(radius*std::cos(a),radius*std::sin(a),0.0); }
@@ -56,8 +65,9 @@ DelayAwareMpc6D::DelayAwareMpc6D(const Config& config):config_(config) {
 }
 void DelayAwareMpc6D::reset(const Eigen::Vector3d& command_map) { history_.assign(config_.delay_steps,command_map); }
 void DelayAwareMpc6D::push_applied_command(const Eigen::Vector3d& command_map) { if(config_.delay_steps){history_.pop_front();history_.push_back(command_map);} }
+DelayAwareMpc6D::~DelayAwareMpc6D() = default;
 
-MpcSolveResult DelayAwareMpc6D::solve(const Vec6& follower,const Vec6& leader,const Eigen::Vector3d& offset) const {
+MpcSolveResult DelayAwareMpc6D::solve(const Vec6& follower,const Vec6& leader,const Eigen::Vector3d& offset) {
   const int d=config_.delay_steps, n=6+3*d, nu=3*config_.horizon;
   Eigen::MatrixXd ad=Eigen::MatrixXd::Zero(6,6), bd=Eigen::MatrixXd::Zero(6,3);
   for(int k=0;k<3;++k){double e=std::exp(-config_.dt/config_.tau(k));ad(k,k)=1;ad(k,k+3)=config_.tau(k)*(1-e);ad(k+3,k+3)=e;bd(k,k)=config_.dt-config_.tau(k)*(1-e);bd(k+3,k)=1-e;}
@@ -75,11 +85,11 @@ MpcSolveResult DelayAwareMpc6D::solve(const Vec6& follower,const Vec6& leader,co
   Eigen::VectorXd linear=gamma.transpose()*qbar*(phi*z-ref);Eigen::VectorXd shift=Eigen::VectorXd::Zero(nu);shift.head<3>()=-history_.back();linear+=dmat.transpose()*slew_weight*shift;
   Eigen::MatrixXd amat(2*nu,nu);amat.topRows(nu)=Eigen::MatrixXd::Identity(nu,nu);amat.bottomRows(nu)=dmat;
   Eigen::VectorXd lower(2*nu),upper(2*nu);for(int k=0;k<config_.horizon;++k){lower.segment<3>(3*k)=config_.input_min;upper.segment<3>(3*k)=config_.input_max;lower.segment<3>(nu+3*k)=-config_.slew_max;upper.segment<3>(nu+3*k)=config_.slew_max;}lower.segment<3>(nu)+=history_.back();upper.segment<3>(nu)+=history_.back();
-  struct SolverCache { std::unique_ptr<CscMatrix> p,a; OSQPData data{}; OSQPSettings settings{}; OSQPWorkspace* work{nullptr}; std::vector<c_float> warm; ~SolverCache(){if(work)osqp_cleanup(work);} };
-  static SolverCache cache;
+  if (!cache_) cache_=std::make_unique<SolverCache>();
+  auto& cache=*cache_;
   std::vector<c_float> q(nu),l(2*nu),u(2*nu);for(int i=0;i<nu;++i)q[i]=linear(i);for(int i=0;i<2*nu;++i){l[i]=lower(i);u[i]=upper(i);}
   MpcSolveResult out;const auto start=std::chrono::steady_clock::now();
-  if(!cache.work){cache.p=std::make_unique<CscMatrix>(2*h,true);cache.a=std::make_unique<CscMatrix>(amat,false);cache.data.n=nu;cache.data.m=2*nu;cache.data.P=cache.p->value;cache.data.A=cache.a->value;cache.data.q=q.data();cache.data.l=l.data();cache.data.u=u.data();osqp_set_default_settings(&cache.settings);cache.settings.verbose=false;if(osqp_setup(&cache.work,&cache.data,&cache.settings)!=0)cache.work=nullptr;cache.warm.assign(nu,0.0);}
+  if(!cache.work){cache.p=std::make_unique<CscMatrix>(2*h,true);cache.a=std::make_unique<CscMatrix>(amat,false);cache.data.n=nu;cache.data.m=2*nu;cache.data.P=cache.p->value;cache.data.A=cache.a->value;cache.data.q=q.data();cache.data.l=l.data();cache.data.u=u.data();osqp_set_default_settings(&cache.settings);cache.settings.verbose=false;cache.settings.eps_abs=config_.osqp_eps_abs;cache.settings.eps_rel=config_.osqp_eps_rel;cache.settings.max_iter=config_.osqp_max_iter;if(osqp_setup(&cache.work,&cache.data,&cache.settings)!=0)cache.work=nullptr;cache.warm.assign(nu,0.0);}
   if(cache.work){osqp_update_lin_cost(cache.work,q.data());osqp_update_bounds(cache.work,l.data(),u.data());osqp_warm_start_x(cache.work,cache.warm.data());osqp_solve(cache.work);out.status=cache.work->info->status_val;if(out.acceptable()){for(int i=0;i<nu;++i)cache.warm[i]=cache.work->solution->x[i];for(int i=0;i<3;++i)out.command_map(i)=cache.work->solution->x[i];}}
   out.solve_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();return out;
 }
