@@ -18,6 +18,7 @@ from mpc_sim.scenarios import (
     make_static_scenario,
     make_straight_scenario,
 )
+from mpc_sim.run_experiments import run_all
 from mpc_sim.simulation import default_config, run_case, strict_default_config
 
 
@@ -83,3 +84,25 @@ def test_recorded_sent_follower_commands_obey_amplitude_and_slew_limits():
     assert np.all(log.sent_follower <= log.input_max + 1e-8)
     assert np.all(log.sent_follower >= log.input_min - 1e-8)
     assert np.all(np.abs(np.diff(log.sent_follower, axis=0)) <= log.slew_max + 1e-8)
+
+
+def test_circle_spin_closed_loops_keep_constraints_and_are_registered(tmp_path):
+    scenario = make_circle_spin_scenario(duration=2.0)
+    for controller_delay_steps in (0, 6):
+        log = run_case(
+            scenario,
+            controller_delay_steps=controller_delay_steps,
+            plant_delay_steps=6,
+            config=default_config(),
+        )
+        assert np.all(log.sent_follower <= log.input_max + 1e-8)
+        assert np.all(log.sent_follower >= log.input_min - 1e-8)
+        assert np.all(np.abs(np.diff(log.sent_follower, axis=0)) <= log.slew_max + 1e-8)
+        assert set(log.statuses) <= {"optimal", "optimal_inaccurate"}
+
+    output = run_all(tmp_path / "circle_spin", duration_scale=0.01)
+    assert (output / "circle_spin_ordinary_mpc" / "metrics.csv").is_file()
+    assert (output / "circle_spin_delay_aware" / "metrics.csv").is_file()
+    summary = (output / "experiment_summary.md").read_text()
+    assert "| circle_spin_ordinary_mpc | 0 | 6 |" in summary
+    assert "| circle_spin_delay_aware | 6 | 6 |" in summary
