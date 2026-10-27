@@ -18,6 +18,9 @@ find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_package(osqp_vendor REQUIRED)
+find_package(osqp REQUIRED)
+get_filename_component(OSQP_PREFIX "${osqp_DIR}/../../.." ABSOLUTE)
 
 add_executable(formation_control_node
   src/main.cpp
@@ -260,6 +263,11 @@ install(PROGRAMS
 )
 
 if(BUILD_TESTING)
+  add_executable(test_delay_aware_mpc_6d test/test_delay_aware_mpc_6d.cpp src/delay_aware_mpc_6d.cpp)
+  target_include_directories(test_delay_aware_mpc_6d PRIVATE include "${OSQP_PREFIX}/include")
+  target_link_libraries(test_delay_aware_mpc_6d Eigen3::Eigen ${osqp_vendor_LIBRARIES})
+  add_test(NAME test_delay_aware_mpc_6d COMMAND test_delay_aware_mpc_6d)
+
   add_test(NAME test_6d_map_hpc_baseline
     COMMAND ${Python3_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/test/test_6d_map_hpc_baseline.py)
