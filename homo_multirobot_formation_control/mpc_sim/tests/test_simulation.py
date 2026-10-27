@@ -11,6 +11,7 @@ if str(PACKAGE_PARENT) not in sys.path:
 
 from mpc_sim.scenarios import (
     make_circle_scenario,
+    make_circle_spin_scenario,
     make_circle_far3_scenario,
     make_circle_large_initial_separation_scenario,
     make_curve_scenario,
@@ -32,6 +33,18 @@ def test_circle_scenario_uses_configured_map_frame_tangential_command():
     assert_allclose(scenario.leader_command_at(0.0), [0.0, 0.5, 0.25])
     assert_allclose(
         scenario.leader_command_at(2.0 * np.pi), [-0.5, 0.0, 0.25], atol=1e-12
+    )
+
+
+def test_circle_spin_scenario_combines_circle_translation_and_independent_yaw_spin():
+    scenario = make_circle_spin_scenario()
+    assert scenario.name == "circle_spin"
+    assert scenario.duration == 32.0
+    assert_allclose(scenario.offset_map, [-1.0, 0.0, 0.0])
+    assert_allclose(scenario.initial_error, [1.0, -0.6, 0.45, 0.0, 0.0, 0.0])
+    assert_allclose(scenario.leader_command_at(0.0), [0.0, 0.5, 0.5])
+    assert_allclose(
+        scenario.leader_command_at(2.0 * np.pi), [-0.5, 0.0, 0.5], atol=1e-12
     )
 
 

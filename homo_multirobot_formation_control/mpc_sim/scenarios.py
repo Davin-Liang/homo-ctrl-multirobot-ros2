@@ -85,6 +85,29 @@ def make_circle_scenario(duration: float = 32.0) -> Scenario:
     )
 
 
+def make_circle_spin_scenario(duration: float = 32.0) -> Scenario:
+    """Leader circles in map while yawing independently at 0.50 rad/s."""
+    radius, circle_omega, spin_omega = 2.0, 0.25, 0.50
+
+    def command(time: float) -> np.ndarray:
+        phase = circle_omega * time
+        return np.array(
+            [
+                -radius * circle_omega * np.sin(phase),
+                radius * circle_omega * np.cos(phase),
+                spin_omega,
+            ]
+        )
+
+    return Scenario(
+        "circle_spin",
+        duration,
+        np.array([1.0, -0.6, 0.45, 0.0, 0.0, 0.0]),
+        np.array([-1.0, 0.0, 0.0]),
+        command,
+    )
+
+
 def make_circle_far3_scenario(duration: float = 32.0) -> Scenario:
     """The circular Leader case with a fixed 3 m map-frame Follower offset."""
     base = make_circle_scenario(duration)
