@@ -20,6 +20,7 @@ public:
   MapPolygonTargetSelector(int m_p, double radius, double tol);
   int select(const Eigen::Matrix<double, 6, 1>& leader,
              const Eigen::Matrix<double, 6, 1>& follower);
+  int target_index() const { return target_index_; }
   const Eigen::Vector3d& offset() const { return offsets_.at(target_index_); }
 private:
   double tol_;

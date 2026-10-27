@@ -39,6 +39,7 @@ private:
   geometry_msgs::msg::PoseStamped::SharedPtr leader_pose_, follower_pose_;
   geometry_msgs::msg::TwistStamped::SharedPtr leader_twist_, follower_twist_;
   rclcpp::Time leader_received_{0,0,RCL_ROS_TIME}, follower_received_{0,0,RCL_ROS_TIME};
+  rclcpp::Time leader_odom_stamp_{0,0,RCL_ROS_TIME}, follower_odom_stamp_{0,0,RCL_ROS_TIME};
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_pub_;
   rclcpp::TimerBase::SharedPtr timer_;
   bool initialized_{false};
