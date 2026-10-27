@@ -69,9 +69,7 @@ set(legend_handle, 'Box', 'off', 'FontName', 'Times New Roman', ...
 set(gca, 'FontName', 'Times New Roman', 'FontSize', font_size, ...
     'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
 
-% 以 300 dpi PNG 输出到本脚本所在目录，便于直接插入文档。
-exportgraphics(fig, fullfile(script_dir, 'homogeneous_vs_linear_xy.png'), ...
-    'Resolution', 300);
+export_paper_figure(fig, script_dir, 'homogeneous_vs_linear_xy.png');
 
 % 位置误差：到最近 map 系合法编队点的欧氏距离。
 position_error_homogeneous = nearest_formation_position_error( ...
@@ -177,6 +175,19 @@ position_error = min(candidate_errors, [], 2);
 end
 
 
+function export_paper_figure(fig, script_dir, png_filename)
+% 同时导出论文预览 PNG 和 Windows/Word 可用的 EMF 矢量图。
+exportgraphics(fig, fullfile(script_dir, png_filename), 'Resolution', 300);
+if ispc
+    [~, base_name] = fileparts(png_filename);
+    print(fig, fullfile(script_dir, [base_name, '.emf']), '-dmeta');
+else
+    warning('plot_paper_figures:EmfUnavailable', ...
+        'EMF export requires Windows MATLAB; PNG export completed.');
+end
+end
+
+
 function plot_error_figure(time_homogeneous, error_homogeneous, ...
     time_linear, error_linear, y_label, script_dir, output_name, font_size, ...
     line_width, plot_sample_interval_s)
@@ -202,7 +213,7 @@ set(legend_handle, 'Box', 'off', 'FontName', 'Times New Roman', ...
     'FontSize', font_size);
 set(gca, 'FontName', 'Times New Roman', 'FontSize', font_size, ...
     'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
-exportgraphics(fig, fullfile(script_dir, output_name), 'Resolution', 300);
+export_paper_figure(fig, script_dir, output_name);
 end
 
 
@@ -236,8 +247,7 @@ set(legend_handle, 'Box', 'off', 'FontName', 'Times New Roman', ...
     'FontSize', font_size);
 set(gca, 'FontName', 'Times New Roman', 'FontSize', font_size, ...
     'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
-exportgraphics(fig, fullfile(script_dir, 'four_compensation_xy.png'), ...
-    'Resolution', 300);
+export_paper_figure(fig, script_dir, 'four_compensation_xy.png');
 end
 
 
@@ -267,7 +277,7 @@ set(legend_handle, 'Box', 'off', 'FontName', 'Times New Roman', ...
     'FontSize', font_size);
 set(gca, 'FontName', 'Times New Roman', 'FontSize', font_size, ...
     'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
-exportgraphics(fig, fullfile(script_dir, output_name), 'Resolution', 300);
+export_paper_figure(fig, script_dir, output_name);
 end
 
 
