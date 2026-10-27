@@ -15,6 +15,8 @@ class TestDelayMpcInterface(unittest.TestCase):
         self.assertIn("DelayAwareMpc6D", text)
         self.assertIn("KinematicConstraint", text)
         self.assertNotIn("ArtsteinPredictorNd", text)
+        self.assertIn("leader_odom_stamp_", text)
+        self.assertIn("follower_odom_stamp_", text)
 
     def test_yaml_exposes_mpc_weights_and_constraints(self):
         text = CONFIG.read_text(encoding="utf-8")

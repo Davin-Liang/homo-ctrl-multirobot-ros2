@@ -1,44 +1,70 @@
 /**:
   ros__parameters:
+    # Leader 与 Follower 的 ROS 命名空间。
     leader_ns: "/robot1"
     follower_ns: "/robot2"
+    # Gazebo 使用仿真时钟；动捕实物通常设为 false。
     use_sim_time: true
+    # 状态来源：ekf_tf（EKF + TF 转 map）或 mocap（直接订阅动捕 pose/twist）。
     state_source: "ekf_tf"
+    # 动捕状态超时后发布零速度并重置控制器的阈值（s）。
     mocap_state_timeout: 0.10
+
+    # map 系固定离散多边形编队点数量、半径（m）与目标切换迟滞（m）。
     m_p: 4
     radius: 2.0
     tol: 0.1
+
+    # MPC 控制周期频率（Hz）和预测步数。
     control_rate: 20.0
     horizon: 20
+    # Follower 输入纯时延（s）；20 Hz 下 0.35 s 对应精确 7 步队列。
     Td: 0.35
+    # map 系平移与偏航通道的一阶执行器时间常数（s）。
     tau: 0.43
     tau_yaw: 0.43
+
+    # 阶段代价 Q：位置、偏航、平移速度、角速度误差权重。
     q_pos: 32.0
     q_yaw: 16.0
     q_vel: 4.0
     q_omega: 2.0
+    # 终端代价 Qf：提高预测域末端的收敛权重。
     qf_pos: 120.0
     qf_yaw: 60.0
     qf_vel: 14.0
     qf_omega: 7.0
+    # 命令幅值 R 与相邻命令变化率（slew）代价权重。
     r_linear: 0.18
     r_omega: 0.10
     r_slew_linear: 1.2
     r_slew_omega: 0.7
+
+    # MPC map 系线/角速度硬上限。
     max_linear_vel: 0.45
     max_angular_vel: 0.8
+    # 相邻 MPC 样本允许的最大线/角速度变化量。
     slew_linear: 0.03
     slew_omega: 0.05
+
+    # OSQP 绝对/相对收敛容差与单次最大迭代数。
     osqp_eps_abs: 1.0e-5
     osqp_eps_rel: 1.0e-5
     osqp_max_iter: 4000
+
+    # 三轮全向底盘几何及单轮最大角速度（rad/s）。
     wheel_radius: 0.03
     base_radius: 0.11
     wheel_max_omega: 20.0
+    # 发布端 KinematicConstraint 的线/角加速度限制。
     max_linear_accel: 0.6
     max_angular_accel: 1.0
+
+    # 是否启动 Gazebo 电机延迟节点；启用时控制器发布 cmd_vel_raw。
     use_motor_delay: true
+    # 延迟节点一阶滞后时间常数与纯传输时延（s），应与 tau/Td 保持一致。
     motor_tau: 0.43
     transport_delay: 0.35
+    # 延迟节点的线/角加速度限制；角通道单独设置避免沿用线限制。
     delay_max_accel: 0.6
     delay_max_angular_accel: 1.0
