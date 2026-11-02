@@ -180,8 +180,6 @@ tau 实验，也不将在线参数调度作为理论结论。
 └── metadata.yaml：record_trajectory.py 自动生成的实验元数据
 ```
 
-第 3 章的主实验流程不使用 `record_velocity_diagnostics.py`。如果后续研究需要分析
-原始速度指令、延迟节点输出或控制器内部诊断量，再单独使用该脚本作为补充工具。
 同一工况若重复进行多次实验，每次运行会创建独立实验目录，不会直接覆盖。
 
 本章共 11 个基础实验运行：数值仿真 C1-C4 共 4 个，Gazebo C1-C4 共 4 个，
@@ -260,8 +258,6 @@ v_{\mathrm{real,norm}}(t)=
 
 `record_trajectory.py` 不记录 `cmd_vel`、原始速度指令、延迟节点输出和控制器内部诊断量。
 这些量不作为第 3 章主实验的必需数据，也不作为表 3-1 的必填指标。
-如果后续小论文必须分析“指令速度与实际速度的差异”，再单独启用
-`record_velocity_diagnostics.py` 补充采集。
 
 ### 3.4 当前脚本覆盖范围
 
@@ -522,9 +518,6 @@ Leader/Follower 实际速度及其稳态波动
 cmd_vel_raw, cmd_vel
 leader_age, ekf_age
 ```
-
-若后续小论文需要分析命令速度、实际速度响应或延迟链路，再额外启用
-`record_velocity_diagnostics.py`。它是可选诊断工具，不是第 3 章主实验的前置条件。
 
 小论文的轨迹和误差类图表可以直接复用本章 CSV；可能还需要以下实验元数据，建议同步记录：
 

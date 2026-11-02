@@ -257,7 +257,6 @@ install(PROGRAMS
   scripts/leader_eight.py
   scripts/leader_eight_closed_loop_map.py
   scripts/record_trajectory.py
-  scripts/record_velocity_diagnostics.py
   scripts/virtual_leader_circle.py
   scripts/measure_motor_latency.py
   scripts/measure_mocap_velocity_model.py

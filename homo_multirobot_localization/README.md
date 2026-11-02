@@ -94,7 +94,7 @@ ros2 launch homo_multirobot_localization sim_rf2o_ekf_two_robots.launch.py
 
 ```bash
 ros2 launch homo_multirobot_localization sim_rf2o_ekf_two_robots.launch.py \
-  robot2_x:=2.0 use_rviz:=false
+  x2:=2.0 use_rviz:=false
 ```
 
 ### 单机版（只起一台车，联调/建图更稳）

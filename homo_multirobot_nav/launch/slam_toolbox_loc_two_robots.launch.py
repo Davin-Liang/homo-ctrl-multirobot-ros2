@@ -79,12 +79,12 @@ def generate_launch_description():
     robot2_base_frame_id = LaunchConfiguration("robot2_base_frame_id")
     scan_topic = LaunchConfiguration("scan_topic")
 
-    robot1_map_start_x = LaunchConfiguration("robot1_map_start_x")
-    robot1_map_start_y = LaunchConfiguration("robot1_map_start_y")
-    robot1_map_start_yaw = LaunchConfiguration("robot1_map_start_yaw")
-    robot2_map_start_x = LaunchConfiguration("robot2_map_start_x")
-    robot2_map_start_y = LaunchConfiguration("robot2_map_start_y")
-    robot2_map_start_yaw = LaunchConfiguration("robot2_map_start_yaw")
+    x1 = LaunchConfiguration("x1")
+    y1 = LaunchConfiguration("y1")
+    yaw1 = LaunchConfiguration("yaw1")
+    x2 = LaunchConfiguration("x2")
+    y2 = LaunchConfiguration("y2")
+    yaw2 = LaunchConfiguration("yaw2")
 
     default_rviz_config = PathJoinSubstitution(
         [FindPackageShare("homo_multirobot_nav"), "rviz", "slam_toolbox_loc_two_robots.rviz"]
@@ -113,8 +113,7 @@ def generate_launch_description():
                 "use_sim_time": use_sim_time,
                 "map_file_name": map_file_name,
                 "map_start_pose": PythonExpression([
-                    "[", robot1_map_start_x, ", ", robot1_map_start_y, ", ",
-                    robot1_map_start_yaw, "]"
+                    "[", x1, ", ", y1, ", ", yaw1, "]"
                 ]),
                 "map_frame": global_frame_id,
                 "odom_frame": robot1_odom_frame_id,
@@ -139,8 +138,7 @@ def generate_launch_description():
                 "use_sim_time": use_sim_time,
                 "map_file_name": map_file_name,
                 "map_start_pose": PythonExpression([
-                    "[", robot2_map_start_x, ", ", robot2_map_start_y, ", ",
-                    robot2_map_start_yaw, "]"
+                    "[", x2, ", ", y2, ", ", yaw2, "]"
                 ]),
                 "map_frame": global_frame_id,
                 "odom_frame": robot2_odom_frame_id,
@@ -227,32 +225,32 @@ def generate_launch_description():
                 description="robot2 base frame",
             ),
             DeclareLaunchArgument(
-                "robot1_map_start_x",
+                "x1",
                 default_value="0.0",
                 description="robot1 initial pose x in map frame",
             ),
             DeclareLaunchArgument(
-                "robot1_map_start_y",
+                "y1",
                 default_value="0.0",
                 description="robot1 initial pose y in map frame",
             ),
             DeclareLaunchArgument(
-                "robot1_map_start_yaw",
+                "yaw1",
                 default_value="0.0",
                 description="robot1 initial pose yaw in map frame",
             ),
             DeclareLaunchArgument(
-                "robot2_map_start_x",
+                "x2",
                 default_value="0.0",
                 description="robot2 initial pose x in map frame",
             ),
             DeclareLaunchArgument(
-                "robot2_map_start_y",
+                "y2",
                 default_value="0.0",
                 description="robot2 initial pose y in map frame",
             ),
             DeclareLaunchArgument(
-                "robot2_map_start_yaw",
+                "yaw2",
                 default_value="0.0",
                 description="robot2 initial pose yaw in map frame",
             ),

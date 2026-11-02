@@ -785,37 +785,9 @@ leader 速度被永远锁死在启动瞬间的数值上。
 
 ---
 
-## 35) record_velocity_diagnostics.py Exec format error
-
-**现象**: 执行
-
-```bash
-ros2 run homo_multirobot_formation_control record_velocity_diagnostics.py
-```
-
-报错：
-
-```text
-OSError: [Errno 8] Exec format error
-```
-
-**原因**: 脚本文件曾出现 Windows/BOM/换行或 shebang/可执行权限问题，导致 Linux
-不能按 Python 脚本执行。
-
-**处理**: 确保文件首行是：
-
-```python
-#!/usr/bin/env python3
-```
-
-并转换为 UTF-8 no BOM + LF，执行 `chmod +x`，重新 `colcon build` 或
-`source install/setup.bash`。
-
----
-
 ## 36) README 乱码
 
-**现象**: README 中 4D Artstein 和 `record_velocity_diagnostics` 段落出现 `?????` 乱码。
+**现象**: README 中 4D Artstein 段落出现 `?????` 乱码。
 
 **原因**: 可能是通过 Windows PowerShell/WSL 混合命令写入中文 Markdown 时编码不一致，
 或反引号被 shell 解释造成内容损坏。

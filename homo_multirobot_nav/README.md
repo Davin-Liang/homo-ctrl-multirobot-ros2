@@ -93,15 +93,15 @@ ros2 launch homo_multirobot_nav slam_toolbox_loc_two_robots.launch.py
 
 ```bash
 ros2 launch homo_multirobot_nav slam_toolbox_loc_two_robots.launch.py \
-  robot2_map_start_x:=2.0 use_rviz:=false
+  x2:=2.0 use_rviz:=false
 ```
 
 与 AMCL 不同，slam_toolbox 纯定位直接通过启动参数设置初始位姿：
 
 ```bash
 ros2 launch homo_multirobot_nav slam_toolbox_loc_two_robots.launch.py \
-  robot1_map_start_x:=0.0 robot1_map_start_y:=0.0 robot1_map_start_yaw:=0.0 \
-  robot2_map_start_x:=2.0 robot2_map_start_y:=0.0 robot2_map_start_yaw:=0.0
+  x1:=0.0 y1:=0.0 yaw1:=0.0 \
+  x2:=2.0 y2:=0.0 yaw2:=0.0
 ```
 
 slam_toolbox 定位**不发布 `amcl_pose`**，通过 TF 提供 `map → odom` 变换。
