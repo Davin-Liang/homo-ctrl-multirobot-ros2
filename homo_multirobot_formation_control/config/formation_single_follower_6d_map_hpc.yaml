@@ -13,7 +13,7 @@
     # map 坐标系固定离散多边形的候选顶点数。
     m_p: 4
     # Leader 到 Follower 的离散编队半径（m）。
-    radius: 1.0
+    radius: 2.0
     # 切换至新顶点所需的最小误差收益（m）。
     tol: 0.2
     # 控制器模型质量调参值，非实际质量。
@@ -25,7 +25,7 @@
     # 控制循环频率（Hz）。
     control_rate: 20.0
     # HPC 变换系数下限。
-    hpc_c_min: 0.1
+    hpc_c_min: 0.5
     # 是否强制使用指定齐次度；false 时自动使用理论 nu_min。
     use_hpc_nu_override: false
     # 高级实验参数：指定的齐次度。启用后必须位于自动理论区间 [nu_min, nu_max]。
@@ -49,9 +49,9 @@
     # 最大角速度（rad/s）。
     max_angular_vel: 0.8
     # 非零命令最小速度（m/s）；0 表示关闭。
-    min_cmd_vel: 0.07
+    min_cmd_vel: 0.0
     # 是否启用仿真电机延迟；实物基线默认关闭。
-    use_motor_delay: true
+    use_motor_delay: false
     # 仿真电机一阶滞后时间常数（s）；仅 use_motor_delay:=true 时生效。
     motor_tau: 0.43
     # 仿真传输延迟（s）；仅 use_motor_delay:=true 时生效。

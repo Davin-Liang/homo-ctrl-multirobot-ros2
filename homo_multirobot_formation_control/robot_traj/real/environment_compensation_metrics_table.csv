@@ -1,0 +1,5 @@
+"condition","full_position_mae","steady_position_mae","full_yaw_rms","steady_yaw_rms","full_velocity_mae","steady_velocity_mae"
+"中文指标","全程位置误差 MAE (m)","末 10 s 位置误差 MAE (m)","全程相对航向 RMS (rad)","末 10 s 相对航向 RMS (rad)","全程速度差 MAE (m/s)","末 10 s 速度差 MAE (m/s)"
+"Ideal Gazebo, no compensation","0.0344 ± 0.0065","0.0196 ± 0.0015","0.0000 ± 0.0000","0.0000 ± 0.0000","0.0574 ± 0.0059","0.0475 ± 0.0040"
+"Motion capture, no compensation","0.2762 ± 0.0396","0.1796 ± 0.0082","0.1611 ± 0.0239","0.2104 ± 0.0925","0.1621 ± 0.0167","0.1048 ± 0.0181"
+"Motion capture, Artstein + forward prediction","0.0823 ± 0.0004","0.0560 ± 0.0022","0.0476 ± 0.0035","0.0467 ± 0.0108","0.0702 ± 0.0029","0.0459 ± 0.0103"

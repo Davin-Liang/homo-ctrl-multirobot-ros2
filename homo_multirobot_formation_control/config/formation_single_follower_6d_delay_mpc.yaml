@@ -11,8 +11,9 @@
     mocap_state_timeout: 0.10
 
     # map 系固定离散多边形编队点数量、半径（m）与目标切换迟滞（m）。
+    # 目标点频繁跳变时增大 tol（如 0.15～0.25）；m_p 越大候选点越密。
     m_p: 4
-    radius: 2.0
+    radius: 1.0
     tol: 0.1
 
     # MPC 控制周期频率（Hz）和预测步数。
@@ -25,27 +26,32 @@
     tau_yaw: 0.43
 
     # 阶段代价 Q：位置、偏航、平移速度、角速度误差权重。
-    q_pos: 32.0
+    # 跟随过慢时优先小幅提高 q_pos/qf_pos；出现超调或摆动时降低 q_pos。
+    q_pos: 100.0
     q_yaw: 16.0
-    q_vel: 4.0
-    q_omega: 2.0
+    q_vel: 8.0
+    q_omega: 4.0
     # 终端代价 Qf：提高预测域末端的收敛权重。
-    qf_pos: 120.0
+    # qf_pos 通常为 q_pos 的 3～5 倍；过大可能使指令过于激进。
+    qf_pos: 300.0
     qf_yaw: 60.0
     qf_vel: 14.0
     qf_omega: 7.0
     # 命令幅值 R 与相邻命令变化率（slew）代价权重。
+    # 平移/yaw 抖动时提高 r_slew_linear/r_slew_omega；响应太钝时适当降低。
     r_linear: 0.18
     r_omega: 0.10
     r_slew_linear: 1.2
     r_slew_omega: 0.7
 
     # MPC map 系线/角速度硬上限。
+    # 若 MPC_DIAG 长期 scale<1，应先降低此处上限，再考虑调整 wheel_max_omega。
     max_linear_vel: 0.45
     max_angular_vel: 0.8
     # 相邻 MPC 样本允许的最大线/角速度变化量。
-    slew_linear: 0.03
-    slew_omega: 0.05
+    # 其与控制频率相乘得到等效加速度，建议和下方加速度限制保持一致。
+    slew_linear: 0.1
+    slew_omega: 0.1
 
     # OSQP 绝对/相对收敛容差与单次最大迭代数。
     osqp_eps_abs: 1.0e-5
@@ -53,6 +59,7 @@
     osqp_max_iter: 4000
 
     # 三轮全向底盘几何及单轮最大角速度（rad/s）。
+    # wheel_max_omega 是轮速硬保护；不应为掩盖不合理速度上限而盲目增大。
     wheel_radius: 0.03
     base_radius: 0.11
     wheel_max_omega: 20.0

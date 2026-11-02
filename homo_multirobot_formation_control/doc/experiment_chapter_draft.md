@@ -4,7 +4,7 @@
 
 ## X.1 实验平台与任务说明
 
-实验对象为两台全向移动机器人组成的 Leader--Follower 系统。实验在室内动捕环境中开展，动捕系统以 map 坐标系提供两台机器人的位姿与速度状态，作为编队控制、轨迹记录与离线指标计算的统一状态来源。速度状态由动捕系统输出的 Twist 数据直接提供，并经坐标变换后发布到 map 系。Leader 在全局坐标系中执行圆周参考运动，Follower 在相同 map 坐标系下根据 Leader 状态保持给定的相对编队关系。控制器频率为 $20\ \mathrm{Hz}$，单次记录时长为 $45\ \mathrm{s}$。输入纯延迟 $T_d$、平移速度时间常数 $\tau$ 和航向速度时间常数 $\tau_\omega$ 由实物系统辨识获得，并作为延迟补偿与前向预测模型的参数。控制器输出经通信、底盘速度接口和电机执行器作用于 Follower。因此，实验闭环同时包含采样、通信与执行器动态等非理想因素。
+实验对象为两台全向移动机器人组成的 Leader--Follower 系统。实验在室内动捕环境中开展，动捕系统以 map 坐标系提供两台机器人的位姿与速度状态，作为编队控制、轨迹记录与离线指标计算的统一状态来源。速度状态由动捕系统输出的 Twist 数据直接提供，并经坐标变换后发布到 map 系。Leader 在全局坐标系中执行圆周参考运动，Follower 在相同 map 坐标系下根据 Leader 状态保持给定的相对编队关系。控制器频率为 $20\ \mathrm{Hz}$，单次记录时长为 $45\ \mathrm{s}$。输入纯延迟 $T_d$为 `0.35s`、平移速度时间常数 $\tau$ 为0.43,航向速度时间常数 $\tau_\omega$ 为0.35，这些参数由实物系统辨识获得，并作为延迟补偿与前向预测模型的参数，同时将前向预测时域工程选定为0.3s。控制器输出经通信、底盘速度接口和电机执行器作用于 Follower。因此，实验闭环同时包含采样、通信与执行器动态等非理想因素。
 
 > **图 X 动捕实验环境。** 此处插入动捕场地全景图，标示动捕相机布置、有效试验区域与 map 坐标系方向。
 
@@ -109,24 +109,24 @@ $$
 
 为便于复核 X.4 节的组级统计，齐次控制与线性控制各使用以下三条原始记录目录。
 
-| 控制器 | 原始记录目录 |
-| --- | --- |
-| 齐次控制 | `6d_artstein_no_forw_vs_forw_20260922_112130` |
-| 齐次控制 | `6d_artstein_no_forw_vs_forw_20260922_112637` |
-| 齐次控制 | `6d_artstein_no_forw_vs_forw_20260922_113126` |
+| 控制器   | 原始记录目录                                        |
+| -------- | --------------------------------------------------- |
+| 齐次控制 | `6d_artstein_no_forw_vs_forw_20260922_112130`     |
+| 齐次控制 | `6d_artstein_no_forw_vs_forw_20260922_112637`     |
+| 齐次控制 | `6d_artstein_no_forw_vs_forw_20260922_113126`     |
 | 线性控制 | `6d_artstein_lpc_vs_hpc(no_fora)_20260922_150051` |
 | 线性控制 | `6d_artstein_lpc_vs_hpc(no_fora)_20260922_150513` |
 | 线性控制 | `6d_artstein_lpc_vs_hpc(no_fora)_20260922_151019` |
 
 ## 附录 B 图表文件清单
 
-| 图表内容 | 文件名 |
-| --- | --- |
-| 齐次/线性控制 XY 轨迹 | `homogeneous_vs_linear_xy.png` |
+| 图表内容                        | 文件名                                       |
+| ------------------------------- | -------------------------------------------- |
+| 齐次/线性控制 XY 轨迹           | `homogeneous_vs_linear_xy.png`             |
 | 齐次/线性控制最近编队点位置误差 | `homogeneous_vs_linear_position_error.png` |
-| 齐次/线性控制速度差 | `homogeneous_vs_linear_velocity_error.png` |
-| 齐次/线性控制相对航向误差 | `homogeneous_vs_linear_yaw_error.png` |
-| 四种补偿方案 XY 轨迹 | `four_compensation_xy.png` |
-| 四种补偿方案最近编队点位置误差 | `four_compensation_position_error.png` |
-| 四种补偿方案速度差 | `four_compensation_velocity_error.png` |
-| 四种补偿方案相对航向误差 | `four_compensation_yaw_error.png` |
+| 齐次/线性控制速度差             | `homogeneous_vs_linear_velocity_error.png` |
+| 齐次/线性控制相对航向误差       | `homogeneous_vs_linear_yaw_error.png`      |
+| 四种补偿方案 XY 轨迹            | `four_compensation_xy.png`                 |
+| 四种补偿方案最近编队点位置误差  | `four_compensation_position_error.png`     |
+| 四种补偿方案速度差              | `four_compensation_velocity_error.png`     |
+| 四种补偿方案相对航向误差        | `four_compensation_yaw_error.png`          |
