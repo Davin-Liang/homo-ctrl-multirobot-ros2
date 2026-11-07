@@ -28,3 +28,4 @@ docs/reports/
 
 # Generated delay-aware MPC numerical experiment results
 homo_multirobot_formation_control/mpc_sim/results/
+homo_multirobot_formation_control/ltv_mpc_sim/results/
