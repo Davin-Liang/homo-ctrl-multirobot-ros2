@@ -42,6 +42,7 @@ class SimulationLog:
     yaw_error: np.ndarray
     offset_map: np.ndarray
     target_indices: np.ndarray
+    initial_body_command: np.ndarray
     sent_body: np.ndarray
     applied_body: np.ndarray
     statuses: list[str]
@@ -80,6 +81,7 @@ def run_case(controller_name, scenario, config, plant_override=None):
     )
     previous = (np.zeros(3) if scenario.initial_command is None
                 else np.asarray(scenario.initial_command, dtype=float).copy())
+    initial_body_command = previous.copy()
     times = [0.0]
     leader_states = [leader_initial.state]
     leader_velocities = [leader_initial.map_velocity]
@@ -133,7 +135,8 @@ def run_case(controller_name, scenario, config, plant_override=None):
         scenario.name, controller_name, np.asarray(times), np.asarray(leader_states),
         np.asarray(leader_velocities), np.asarray(follower_states),
         np.asarray(follower_velocities), np.asarray(position_errors), np.asarray(yaw_errors),
-        selection.offset, np.full(steps + 1, selection.index), np.asarray(sent),
+        selection.offset, np.full(steps + 1, selection.index), initial_body_command,
+        np.asarray(sent),
         np.asarray(applied), statuses, np.asarray(fallbacks, dtype=bool),
         {key: np.asarray(value) for key, value in timings.items()}, np.asarray(iterations),
         config.constraints.command_abs, config.constraints.command_rate,

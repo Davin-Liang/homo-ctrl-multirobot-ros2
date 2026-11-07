@@ -27,7 +27,7 @@ def compute_metrics(log, tail_window):
     metrics.update(_window_metrics(log, np.arange(len(log.time)), "full"))
     metrics.update(_window_metrics(log, tail, "tail"))
     command_excess = np.maximum(np.abs(log.sent_body) - log.command_abs, 0.0)
-    changes = np.diff(np.vstack((np.zeros(3), log.sent_body)), axis=0) / log.dt
+    changes = np.diff(np.vstack((log.initial_body_command, log.sent_body)), axis=0) / log.dt
     command_rate_excess = np.maximum(np.abs(changes) - log.command_rate, 0.0)
     actual_rate = np.diff(log.follower_state[:, 3:], axis=0) / log.dt
     actual_rate_excess = np.maximum(np.abs(actual_rate) - log.actual_velocity_rate_limit, 0.0)
@@ -131,7 +131,7 @@ def write_case_results(path, log, metrics):
     command_time = log.time[:-1]
     _save(path, "body_command_response.png", command_time,
           [("cmd vx", log.sent_body[:, 0]), ("cmd vy", log.sent_body[:, 1]), ("cmd w", log.sent_body[:, 2])], "Command")
-    command_rate = np.diff(np.vstack((np.zeros(3), log.sent_body)), axis=0) / log.dt
+    command_rate = np.diff(np.vstack((log.initial_body_command, log.sent_body)), axis=0) / log.dt
     _save(path, "command_rate.png", command_time,
           [("vx", command_rate[:, 0]), ("vy", command_rate[:, 1]), ("w", command_rate[:, 2])],
           "Rate", log.command_rate)
