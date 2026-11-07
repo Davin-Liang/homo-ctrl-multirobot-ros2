@@ -44,4 +44,4 @@ python3 homo_multirobot_formation_control/ltv_mpc_sim/run_experiments.py \
 python3 homo_multirobot_formation_control/ltv_mpc_sim/verify_results.py --latest
 ```
 
-模型、Jacobian、7步索引、QP 和结论边界见 [MODEL.md](MODEL.md)。默认确定性实验只报告单次结果，不生成虚假标准差。
+模型、Jacobian、7步索引、QP 和结论边界见 [MODEL.md](MODEL.md)，核心数值结论见 [RESULTS.md](RESULTS.md)。默认确定性实验只报告单次结果，不生成虚假标准差。
