@@ -127,7 +127,13 @@ def write_case_results(path, log, metrics):
     _save(path, "position_error.png", log.time, [("norm", np.linalg.norm(log.position_error, axis=1))], "Error (m)")
     _save(path, "yaw_error.png", log.time, [("yaw", log.yaw_error)], "Error (rad)")
     velocity_error = log.follower_map_velocity - log.leader_map_velocity
-    _save(path, "velocity_error.png", log.time, [("vx", velocity_error[:, 0]), ("vy", velocity_error[:, 1])], "Error (m/s)")
+    _save(
+        path,
+        "velocity_error.png",
+        log.time,
+        [("velocity error norm", np.linalg.norm(velocity_error, axis=1))],
+        "Error norm (m/s)",
+    )
     command_time = log.time[:-1]
     _save(path, "body_command_response.png", command_time,
           [("cmd vx", log.sent_body[:, 0]), ("cmd vy", log.sent_body[:, 1]), ("cmd w", log.sent_body[:, 2])], "Command")

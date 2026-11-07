@@ -1,6 +1,6 @@
 # LTV-MPC fixed-heading 数值结果
 
-当前正式运行目录：`results/20261107_201010/`。该目录保存配置快照、Git commit、依赖版本、原始 CSV 和图表，并由 `.gitignore` 排除。
+当前正式运行目录：`results/20261107_201753/`。该目录保存配置快照、Git commit、依赖版本、原始 CSV 和图表，并由 `.gitignore` 排除。
 
 ## 对齐条件
 
