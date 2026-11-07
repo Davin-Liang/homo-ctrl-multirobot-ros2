@@ -20,6 +20,14 @@ python3 homo_multirobot_formation_control/ltv_mpc_sim/run_experiments.py \
 
 该套件运行固定/变航向公平对比和四个约束专项，不重复预测域与参数失配扫描。
 
+启动超调消融：
+
+```bash
+python3 homo_multirobot_formation_control/ltv_mpc_sim/run_transient_ablation.py \
+  --config homo_multirobot_formation_control/ltv_mpc_sim/config/default.yaml \
+  --duration 8.0
+```
+
 快速冒烟：
 
 ```bash
