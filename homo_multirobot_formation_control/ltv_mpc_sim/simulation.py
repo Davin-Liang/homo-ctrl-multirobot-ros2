@@ -78,7 +78,8 @@ def run_case(controller_name, scenario, config, plant_override=None):
         leader_initial.state[:2], scenario.initial_follower_state[:2],
         config.formation.point_count, config.formation.radius,
     )
-    previous = np.zeros(3)
+    previous = (np.zeros(3) if scenario.initial_command is None
+                else np.asarray(scenario.initial_command, dtype=float).copy())
     times = [0.0]
     leader_states = [leader_initial.state]
     leader_velocities = [leader_initial.map_velocity]

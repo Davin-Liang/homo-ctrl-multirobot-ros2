@@ -152,7 +152,17 @@ def run_suite(config_path, output_dir=None, suite="main", duration_scale=1.0):
             for controller in ("map_baseline", "body_ltv_mpc"):
                 rows.append(_closed_case(horizon_root, f"N{horizon}", controller, tangent, duration, config, horizon=horizon))
     constraint_root = output / "constraint_validation"; constraint_root.mkdir()
-    rows.append(_closed_case(constraint_root, "inactive", "body_ltv_mpc", fixed, duration, config))
+    inactive_reference = fixed.sample(0.0).state.copy()
+    inactive_reference[:2] += np.array([-config.formation.radius, 0.0])
+    inactive_command = (fixed.follower_body_velocity(config.model.delay)
+                        + config.model.tau * fixed.follower_body_velocity_derivative(config.model.delay))
+    inactive_scenario = Scenario("inactive", fixed, duration, inactive_reference, inactive_command)
+    inactive_log = run_case("body_ltv_mpc", inactive_scenario, config)
+    inactive_metrics = compute_metrics(inactive_log, min(config.simulation.tail_window, duration))
+    write_case_results(constraint_root / "inactive" / "body_ltv_mpc",
+                       inactive_log, inactive_metrics)
+    rows.append({"group": constraint_root.name, "case": "inactive",
+                 "controller": "body_ltv_mpc", **inactive_metrics})
     saturated = CircleLeader(config.leader.circle_radius, 0.55, "fixed")
     rows.append(_closed_case(constraint_root, "command_saturation", "body_ltv_mpc",
                              saturated, duration, config))
