@@ -16,6 +16,7 @@ class Scenario:
     leader: object
     duration: float
     initial_follower_state: np.ndarray
+    initial_command: np.ndarray | None = None
 
 
 @dataclass
@@ -55,7 +56,9 @@ class SimulationLog:
 
 def build_case(controller_name, scenario, config, plant_override=None):
     model = plant_override or config.model
-    plant = DelayedNonlinearPlant(model, scenario.initial_follower_state, np.zeros(3))
+    initial_command = (np.zeros(3) if scenario.initial_command is None
+                       else np.asarray(scenario.initial_command, dtype=float))
+    plant = DelayedNonlinearPlant(model, scenario.initial_follower_state, initial_command)
     if controller_name == "body_ltv_mpc":
         controller = BodyLtvMpc(config)
     elif controller_name == "map_baseline":
@@ -63,7 +66,7 @@ def build_case(controller_name, scenario, config, plant_override=None):
     else:
         raise ValueError(f"unknown controller {controller_name}")
     yaws = np.full(config.model.delay_steps, scenario.initial_follower_state[2])
-    history = np.zeros((config.model.delay_steps, 3))
+    history = np.tile(initial_command, (config.model.delay_steps, 1))
     return SimulationCase(controller_name, controller, plant, scenario, history, yaws)
 
 

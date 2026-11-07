@@ -17,6 +17,9 @@ def test_smoke_suite_writes_all_groups_and_manifest(tmp_path):
     assert expected <= {path.name for path in output.iterdir() if path.is_dir()}
     for name in ("manifest.yaml", "config_used.yaml", "experiment_summary.csv", "experiment_summary.md"):
         assert (output / name).is_file()
+    assert {"inactive", "command_saturation", "rate_active", "history_infeasible"} <= {
+        path.name for path in (output / "constraint_validation").iterdir() if path.is_dir()
+    }
     audit = verify_results(output)
     assert audit["cases"] >= 4
     assert audit["timeseries_rows"] > 0
