@@ -24,6 +24,7 @@ class SimulationCase:
     controller: object
     plant: DelayedNonlinearPlant
     scenario: Scenario
+    controller_history: np.ndarray
     publication_yaws: np.ndarray
 
 
@@ -62,7 +63,8 @@ def build_case(controller_name, scenario, config, plant_override=None):
     else:
         raise ValueError(f"unknown controller {controller_name}")
     yaws = np.full(config.model.delay_steps, scenario.initial_follower_state[2])
-    return SimulationCase(controller_name, controller, plant, scenario, yaws)
+    history = np.zeros((config.model.delay_steps, 3))
+    return SimulationCase(controller_name, controller, plant, scenario, history, yaws)
 
 
 def run_case(controller_name, scenario, config, plant_override=None):
@@ -91,7 +93,7 @@ def run_case(controller_name, scenario, config, plant_override=None):
             scenario.leader, selection.offset, time, config.mpc.horizon,
             config.model, config.constraints, previous,
         )
-        history = case.plant.delay_line.snapshot()
+        history = case.controller_history.copy()
         publication_heading = case.plant.state[2]
         if controller_name == "map_baseline":
             result = case.controller.solve(
@@ -100,6 +102,8 @@ def run_case(controller_name, scenario, config, plant_override=None):
         else:
             result = case.controller.solve(case.plant.state, history, reference, previous)
         next_state, segments = case.plant.step(result.body_command)
+        if len(case.controller_history):
+            case.controller_history = np.vstack((case.controller_history[1:], result.body_command))
         if len(case.publication_yaws):
             case.publication_yaws = np.r_[case.publication_yaws[1:], publication_heading]
         weighted = sum(segment.duration * segment.command for segment in segments) / config.model.dt

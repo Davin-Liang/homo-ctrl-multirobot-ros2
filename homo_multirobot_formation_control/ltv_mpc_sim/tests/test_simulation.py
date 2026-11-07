@@ -40,3 +40,12 @@ def test_selected_formation_target_never_changes_during_trial():
     expected = log.follower_state[:, :2] - log.leader_state[:, :2] - log.offset_map
     assert_allclose(log.position_error, expected)
     assert log.controller_name == "body_ltv_mpc"
+
+
+def test_controller_history_stays_seven_steps_when_physical_delay_is_mismatched():
+    config = short_config()
+    physical_model = replace(config.model, delay=0.30)
+
+    log = run_case("body_ltv_mpc", short_scenario(), config, physical_model)
+
+    assert len(log.statuses) == 3
