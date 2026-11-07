@@ -116,8 +116,8 @@ def _closed_case(root, name, controller, leader, duration, config, plant_overrid
 def run_suite(config_path, output_dir=None, suite="main", duration_scale=1.0):
     config_path = Path(config_path)
     config = SimulationConfig.from_yaml(config_path)
-    if suite not in {"smoke", "fixed", "core", "main"} or duration_scale <= 0.0:
-        raise ValueError("suite must be smoke/fixed/core/main and duration_scale positive")
+    if suite not in {"smoke", "fixed", "tangent", "core", "main"} or duration_scale <= 0.0:
+        raise ValueError("suite must be smoke/fixed/tangent/core/main and duration_scale positive")
     if output_dir is None:
         output_dir = Path(__file__).resolve().parent / "results" / datetime.now().strftime("%Y%m%d_%H%M%S")
     output = Path(output_dir)
@@ -141,20 +141,25 @@ def run_suite(config_path, output_dir=None, suite="main", duration_scale=1.0):
     fixed = CircleLeader(config.leader.circle_radius, config.leader.linear_speed, "fixed")
     tangent = CircleLeader(config.leader.circle_radius, config.leader.linear_speed, "tangent")
     rows = []
-    comparison_groups = (("circle_fixed_heading", fixed),) if suite == "fixed" else (
-        ("circle_fixed_heading", fixed), ("circle_tangent_heading", tangent)
-    )
+    if suite == "fixed":
+        comparison_groups = (("circle_fixed_heading", fixed),)
+    elif suite == "tangent":
+        comparison_groups = (("circle_tangent_heading", tangent),)
+    else:
+        comparison_groups = (
+            ("circle_fixed_heading", fixed), ("circle_tangent_heading", tangent)
+        )
     for group, leader in comparison_groups:
         root = output / group; root.mkdir()
         for controller in ("map_baseline", "body_ltv_mpc"):
             rows.append(_closed_case(root, "nominal", controller, leader, duration, config))
-    if suite not in {"core", "fixed"}:
+    if suite not in {"core", "fixed", "tangent"}:
         horizon_root = output / "horizon_comparison"; horizon_root.mkdir()
         horizons = (20,) if suite == "smoke" else config.mpc.horizons
         for horizon in horizons:
             for controller in ("map_baseline", "body_ltv_mpc"):
                 rows.append(_closed_case(horizon_root, f"N{horizon}", controller, tangent, duration, config, horizon=horizon))
-    if suite != "fixed":
+    if suite not in {"fixed", "tangent"}:
         constraint_root = output / "constraint_validation"; constraint_root.mkdir()
         inactive_reference = fixed.sample(0.0).state.copy()
         inactive_reference[:2] += np.array([-config.formation.radius, 0.0])
@@ -187,7 +192,7 @@ def run_suite(config_path, output_dir=None, suite="main", duration_scale=1.0):
                            history_log, history_metrics)
         rows.append({"group": constraint_root.name, "case": "history_infeasible",
                      "controller": "body_ltv_mpc", **history_metrics})
-    if suite not in {"core", "fixed"}:
+    if suite not in {"core", "fixed", "tangent"}:
         mismatch_root = output / "parameter_mismatch"; mismatch_root.mkdir()
         mismatch = [("nominal", config.model)]
         if suite == "main":
@@ -214,7 +219,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path)
-    parser.add_argument("--suite", choices=("smoke", "fixed", "core", "main"), default="fixed")
+    parser.add_argument(
+        "--suite", choices=("smoke", "fixed", "tangent", "core", "main"),
+        default="fixed",
+    )
     parser.add_argument("--duration-scale", type=float, default=1.0)
     args = parser.parse_args()
     print(run_suite(args.config, args.output_dir, args.suite, args.duration_scale))

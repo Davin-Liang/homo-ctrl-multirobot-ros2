@@ -30,6 +30,14 @@ python3 homo_multirobot_formation_control/ltv_mpc_sim/run_experiments.py \
   --suite fixed
 ```
 
+仅运行 tangent-heading：
+
+```bash
+python3 homo_multirobot_formation_control/ltv_mpc_sim/run_experiments.py \
+  --config homo_multirobot_formation_control/ltv_mpc_sim/config/default.yaml \
+  --suite tangent
+```
+
 启动超调消融（独立保留原近距离初态，不受默认10 m场景影响）：
 
 ```bash
