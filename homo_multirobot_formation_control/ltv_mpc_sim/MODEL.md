@@ -22,7 +22,7 @@ The previous optimal sequence is shifted and rerolled through the nonlinear mode
 
 The condensed QP uses state, terminal, body-command and body-command-slew costs. Hard constraints cover body command amplitude, published-command rate and predicted body velocity-channel rate. Direct OSQP uses a fixed full sparsity pattern and warm starts. Queued commands can make early acceleration rows uncorrectable; these are diagnosed, and an unacceptable solve repeats the previous legal command.
 
-The map baseline retains decoupled map velocity dynamics and transforms its native command to body coordinates for identical command constraints. Its body velocity-rate constraint is a nominal-heading approximation.
+The map baseline retains decoupled map velocity dynamics and transforms its native command to body coordinates for identical command constraints. A separate delayed first-order body actuator prediction imposes the same physical velocity-channel rate constraint without adding heading coupling to the baseline position model.
 
 Observed map acceleration is `R(theta)(v_body_dot + omega J v_body)` and is not equivalent to the constrained body velocity-channel derivative.
 

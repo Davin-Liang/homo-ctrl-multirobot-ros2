@@ -93,7 +93,7 @@ mpc:
     eps_abs: 1.0e-5
     eps_rel: 1.0e-5
     max_iter: 4000
-    polish: true
+    polish: false
 constraints:
   command_abs: [0.45, 0.45, 0.8]
   command_rate: [2.0, 2.0, 2.0]
@@ -737,7 +737,7 @@ ad = np.block([[np.eye(3), np.diag(h)],
 bd = np.vstack((np.diag(dt - h), np.diag(1.0 - decay)))
 ```
 
-The native decision is stacked map commands. Build block-diagonal `T_j=diag(R(theta_publish_nominal_j).T,1)` so `U_body=T*U_map`; use `T` for body amplitude, slew, `R`, and `R_delta`. Reconstruct queued map intentions from stored native history; the physical execution history remains body-only. Approximate predicted body velocity by the corresponding nominal-yaw block transform solely for the baseline velocity-rate constraint and label it as an approximation in diagnostics.
+The native decision is stacked map commands. Build block-diagonal `T_j=diag(R(theta_publish_nominal_j).T,1)` so `U_body=T*U_map`; use `T` for body amplitude, slew, `R`, and `R_delta`. Reconstruct queued map intentions from stored native history; the physical execution history remains body-only. Build a separate delayed first-order body actuator prediction driven by the transformed body command sequence and use it solely for the baseline velocity-rate constraint, while map position prediction remains decoupled.
 
 - [ ] **Step 5: Add failure fallback tests**
 

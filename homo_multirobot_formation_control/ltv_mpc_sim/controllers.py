@@ -194,6 +194,43 @@ def _block_body_transform(headings):
     return transform
 
 
+def _body_actuator_rate_affine(current_velocity, body_history, command_transform,
+                               nominal_native, model, horizon):
+    """Exact delayed first-order body-velocity constraint model for the baseline."""
+    delay_steps = len(body_history)
+    size = 3 + 3 * delay_steps
+    decay = np.diag(np.exp(-model.dt / model.tau))
+    gain = np.eye(3) - decay
+    state_matrix = np.zeros((size, size))
+    body_input = np.zeros((size, 3))
+    state_matrix[:3, :3] = decay
+    if delay_steps:
+        state_matrix[:3, 3:6] = gain
+        for index in range(delay_steps - 1):
+            state_matrix[3 + 3 * index:6 + 3 * index,
+                         6 + 3 * index:9 + 3 * index] = np.eye(3)
+        body_input[-3:] = np.eye(3)
+    else:
+        body_input[:3] = gain
+    augmented = np.r_[current_velocity, np.asarray(body_history).reshape(-1)]
+    nominal_future = []
+    input_sequence = []
+    nominal_flat = nominal_native.reshape(-1)
+    for index in range(horizon):
+        block = command_transform[3 * index:3 * (index + 1),
+                                  3 * index:3 * (index + 1)]
+        native = nominal_flat[3 * index:3 * (index + 1)]
+        augmented = state_matrix @ augmented + body_input @ (block @ native)
+        nominal_future.append(augmented[:3].copy())
+        input_sequence.append(body_input @ block)
+    _, prediction = condense_ltv([state_matrix] * horizon, input_sequence, state_rows=3)
+    difference = first_difference(horizon)
+    previous = np.zeros(3 * horizon)
+    previous[:3] = current_velocity
+    offset = (difference @ np.asarray(nominal_future).reshape(-1) - previous) / model.dt
+    return difference @ prediction / model.dt, offset
+
+
 class MapLinearMpc:
     def __init__(self, config, horizon=None) -> None:
         self.config = config
@@ -241,13 +278,9 @@ class MapLinearMpc:
 
         publish_headings = nominal_states[:-1, 2]
         command_transform = _block_body_transform(publish_headings)
-        velocity_transform = _block_body_transform(nominal_states[1:, 2])
-        rate_matrix, rate_offset = _rate_affine(
-            prediction,
-            nominal_states[1:, 3:],
-            state[3:],
-            self.config.model.dt,
-            velocity_transform,
+        rate_matrix, rate_offset = _body_actuator_rate_affine(
+            state[3:], history_body, command_transform, commands,
+            self.config.model, self.horizon,
         )
         history_bad = _history_violation(
             rate_matrix, rate_offset, self.config.constraints.actual_velocity_rate
@@ -293,7 +326,7 @@ class MapLinearMpc:
         }
         diagnostics = {
             "history_unavoidable_violation": history_bad,
-            "baseline_velocity_rate_approximation": True,
+            "baseline_velocity_rate_approximation": False,
             "iterations": solution.iterations,
             "max_primal_violation": solution.max_primal_violation,
         }

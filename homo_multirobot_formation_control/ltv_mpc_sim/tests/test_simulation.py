@@ -49,3 +49,12 @@ def test_controller_history_stays_seven_steps_when_physical_delay_is_mismatched(
     log = run_case("body_ltv_mpc", short_scenario(), config, physical_model)
 
     assert len(log.statuses) == 3
+
+
+def test_map_baseline_uses_feasible_body_actuator_rate_model_during_turning():
+    config = short_config()
+    scenario = replace(short_scenario(), duration=2.0)
+
+    log = run_case("map_baseline", scenario, config)
+
+    assert np.count_nonzero(log.fallbacks) == 0
