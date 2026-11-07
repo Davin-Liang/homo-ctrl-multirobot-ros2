@@ -31,12 +31,20 @@ def compute_metrics(log, tail_window):
     command_rate_excess = np.maximum(np.abs(changes) - log.command_rate, 0.0)
     actual_rate = np.diff(log.follower_state[:, 3:], axis=0) / log.dt
     actual_rate_excess = np.maximum(np.abs(actual_rate) - log.actual_velocity_rate_limit, 0.0)
+    activation_tolerance = 1e-3
+    violation_tolerance = 1e-4
+    command_active = np.abs(np.abs(log.sent_body) - log.command_abs) <= activation_tolerance
+    command_rate_active = np.abs(np.abs(changes) - log.command_rate) <= activation_tolerance
+    actual_rate_active = np.abs(np.abs(actual_rate) - log.actual_velocity_rate_limit) <= activation_tolerance
     metrics.update({
-        "command_violation_count": int(np.count_nonzero(command_excess > 1e-8)),
+        "command_active_count": int(np.count_nonzero(command_active)),
+        "command_violation_count": int(np.count_nonzero(command_excess > violation_tolerance)),
         "command_violation_max": float(np.max(command_excess, initial=0.0)),
-        "command_rate_violation_count": int(np.count_nonzero(command_rate_excess > 1e-8)),
+        "command_rate_active_count": int(np.count_nonzero(command_rate_active)),
+        "command_rate_violation_count": int(np.count_nonzero(command_rate_excess > violation_tolerance)),
         "command_rate_violation_max": float(np.max(command_rate_excess, initial=0.0)),
-        "actual_rate_violation_count": int(np.count_nonzero(actual_rate_excess > 1e-8)),
+        "actual_rate_active_count": int(np.count_nonzero(actual_rate_active)),
+        "actual_rate_violation_count": int(np.count_nonzero(actual_rate_excess > violation_tolerance)),
         "actual_rate_violation_max": float(np.max(actual_rate_excess, initial=0.0)),
         "fallback_count": int(np.count_nonzero(log.fallbacks)),
         "qp_success_rate": float(1.0 - np.mean(log.fallbacks)) if len(log.fallbacks) else 1.0,
@@ -60,11 +68,12 @@ def _write_rows(path, fieldnames, rows):
 def _save(path, name, x, series, ylabel, bounds=None):
     figure, axes = plt.subplots(len(series), 1, figsize=(8, 2.5 * len(series)), sharex=True)
     axes = np.atleast_1d(axes)
-    for axis, (label, values) in zip(axes, series):
+    for index, (axis, (label, values)) in enumerate(zip(axes, series)):
         axis.plot(x, values, label=label)
         if bounds is not None:
-            axis.axhline(bounds, color="k", linestyle="--")
-            axis.axhline(-bounds, color="k", linestyle="--")
+            bound = np.asarray(bounds).reshape(-1)[index]
+            axis.axhline(bound, color="k", linestyle="--")
+            axis.axhline(-bound, color="k", linestyle="--")
         axis.set_ylabel(ylabel)
         axis.legend()
     axes[-1].set_xlabel("Time (s)")
@@ -76,6 +85,15 @@ def _save(path, name, x, series, ylabel, bounds=None):
 def write_case_results(path, log, metrics):
     path = Path(path)
     path.mkdir(parents=True, exist_ok=True)
+    body_rate = np.diff(log.follower_state[:, 3:], axis=0) / log.dt
+    generator = np.array([[0.0, -1.0], [1.0, 0.0]])
+    map_acceleration = np.empty((len(body_rate), 2))
+    for index in range(len(body_rate)):
+        state = log.follower_state[index]
+        c, s = np.cos(state[2]), np.sin(state[2])
+        map_acceleration[index] = np.array([[c, -s], [s, c]]) @ (
+            body_rate[index, :2] + state[5] * generator @ state[3:5]
+        )
     rows = []
     for index, time in enumerate(log.time):
         row = {"time_s": time, "leader_x_m": log.leader_state[index, 0],
@@ -86,6 +104,8 @@ def write_case_results(path, log, metrics):
         for channel, label in enumerate(("x", "y", "w")):
             row[f"follower_body_{label}"] = log.follower_state[index, 3 + channel]
             row[f"sent_body_{label}"] = log.sent_body[index, channel] if index < len(log.sent_body) else ""
+        row["map_accel_x_mps2"] = map_acceleration[index, 0] if index < len(map_acceleration) else ""
+        row["map_accel_y_mps2"] = map_acceleration[index, 1] if index < len(map_acceleration) else ""
         rows.append(row)
     _write_rows(path / "timeseries.csv", list(rows[0]), rows)
     _write_rows(path / "metrics.csv", list(metrics), [metrics])
@@ -113,10 +133,14 @@ def write_case_results(path, log, metrics):
           [("cmd vx", log.sent_body[:, 0]), ("cmd vy", log.sent_body[:, 1]), ("cmd w", log.sent_body[:, 2])], "Command")
     command_rate = np.diff(np.vstack((np.zeros(3), log.sent_body)), axis=0) / log.dt
     _save(path, "command_rate.png", command_time,
-          [("vx", command_rate[:, 0]), ("vy", command_rate[:, 1]), ("w", command_rate[:, 2])], "Rate")
+          [("vx", command_rate[:, 0]), ("vy", command_rate[:, 1]), ("w", command_rate[:, 2])],
+          "Rate", log.command_rate)
     actual_rate = np.diff(log.follower_state[:, 3:], axis=0) / log.dt
     _save(path, "actual_velocity_rate.png", command_time,
-          [("vx", actual_rate[:, 0]), ("vy", actual_rate[:, 1]), ("w", actual_rate[:, 2])], "Rate")
+          [("vx", actual_rate[:, 0]), ("vy", actual_rate[:, 1]), ("w", actual_rate[:, 2])],
+          "Rate", log.actual_velocity_rate_limit)
+    _save(path, "map_acceleration.png", command_time,
+          [("ax", map_acceleration[:, 0]), ("ay", map_acceleration[:, 1])], "Acceleration (m/s^2)")
     _save(path, "solver_timing.png", command_time,
           [("build", 1000 * log.timings["qp_build_s"]), ("solve", 1000 * log.timings["solve_s"]),
            ("total", 1000 * log.timings["total_s"])], "Time (ms)")

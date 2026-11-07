@@ -23,3 +23,7 @@ def test_smoke_suite_writes_all_groups_and_manifest(tmp_path):
     audit = verify_results(output)
     assert audit["cases"] >= 4
     assert audit["timeseries_rows"] > 0
+    prediction = (output / "model_validation" / "prediction_errors.csv").read_text()
+    assert "ltv" in prediction
+    assert "map_linear" in prediction
+    assert "position_error_m" in prediction

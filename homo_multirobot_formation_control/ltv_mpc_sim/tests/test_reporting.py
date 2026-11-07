@@ -29,7 +29,10 @@ def test_case_writer_creates_required_csv_and_plots(tmp_path):
         "trajectory.png", "position_error.png", "yaw_error.png",
         "velocity_error.png", "body_command_response.png",
         "command_rate.png", "actual_velocity_rate.png", "solver_timing.png",
+        "map_acceleration.png",
     }
     assert required <= {path.name for path in tmp_path.iterdir()}
     assert np.isfinite(metrics["full_position_mae_m"])
     assert metrics["sample_count"] == len(log.time)
+    for name in ("command_active_count", "command_rate_active_count", "actual_rate_active_count"):
+        assert name in metrics

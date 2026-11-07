@@ -10,6 +10,16 @@ python3 -m pytest homo_multirobot_formation_control/ltv_mpc_sim/tests -v
 
 ## 实验
 
+核心效果验证（推荐）：
+
+```bash
+python3 homo_multirobot_formation_control/ltv_mpc_sim/run_experiments.py \
+  --config homo_multirobot_formation_control/ltv_mpc_sim/config/default.yaml \
+  --suite core
+```
+
+该套件运行固定/变航向公平对比和四个约束专项，不重复预测域与参数失配扫描。
+
 快速冒烟：
 
 ```bash
