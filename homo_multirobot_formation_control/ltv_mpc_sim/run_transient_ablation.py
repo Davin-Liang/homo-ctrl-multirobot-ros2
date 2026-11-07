@@ -101,7 +101,7 @@ def run_ablation(config_path, output_dir=None, duration=8.0):
     output = (Path(output_dir) if output_dir else Path(__file__).resolve().parent / "results" /
               f"transient_ablation_{datetime.now().strftime('%Y%m%d_%H%M%S')}")
     output.mkdir(parents=True, exist_ok=False)
-    leader = CircleLeader(config.leader.circle_radius, config.leader.linear_speed, "fixed")
+    leader = CircleLeader(0.6, 0.25, "fixed")
     rows, logs = [], {}
     for name, variant in build_variants(config).items():
         initial_command = None

@@ -107,7 +107,11 @@ class TrackingQpBuilder:
 
         command_limit = np.tile(problem.bounds.command_abs, horizon)
         delta_limit = np.tile(problem.bounds.command_rate * problem.dt, horizon)
+        if not problem.bounds.enforce_command_rate:
+            delta_limit[:] = np.inf
         velocity_limit = np.tile(problem.bounds.actual_velocity_rate, horizon)
+        if not problem.bounds.enforce_actual_velocity_rate:
+            velocity_limit[:] = np.inf
         matrices = [transform, slew_map, problem.velocity_rate_matrix]
         lowers = [
             -command_limit - nominal_body,

@@ -115,5 +115,9 @@ def build_reference_horizon(
 
     amplitude_ok = np.abs(commands) <= bounds.command_abs + 1e-12
     changes = np.vstack((commands[0] - previous, np.diff(commands, axis=0))) / model.dt
-    slew_ok = np.abs(changes) <= bounds.command_rate + 1e-12
+    slew_ok = (
+        np.abs(changes) <= bounds.command_rate + 1e-12
+        if bounds.enforce_command_rate
+        else np.ones_like(commands, dtype=bool)
+    )
     return ReferenceHorizon(states, commands, amplitude_ok & slew_ok)

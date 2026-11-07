@@ -113,8 +113,12 @@ class BodyLtvMpc:
         rate_matrix, rate_offset = _rate_affine(
             prediction, nominal.states[1:, 3:], nominal.states[0, 3:], self.config.model.dt
         )
-        history_bad = _history_violation(
-            rate_matrix, rate_offset, self.config.constraints.actual_velocity_rate
+        history_bad = (
+            _history_violation(
+                rate_matrix, rate_offset, self.config.constraints.actual_velocity_rate
+            )
+            if self.config.constraints.enforce_actual_velocity_rate
+            else False
         )
         problem = TrackingProblem(
             prediction,
@@ -282,8 +286,12 @@ class MapLinearMpc:
             state[3:], history_body, command_transform, commands,
             self.config.model, self.horizon,
         )
-        history_bad = _history_violation(
-            rate_matrix, rate_offset, self.config.constraints.actual_velocity_rate
+        history_bad = (
+            _history_violation(
+                rate_matrix, rate_offset, self.config.constraints.actual_velocity_rate
+            )
+            if self.config.constraints.enforce_actual_velocity_rate
+            else False
         )
         problem = TrackingProblem(
             prediction,

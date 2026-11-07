@@ -20,7 +20,7 @@ At time `k`, the seven-element queue is `[u[k-7],...,u[k-1]]`. Its head acts on 
 
 The previous optimal sequence is shifted and rerolled through the nonlinear model from the measured augmented state. Linear deviations satisfy `delta_z[j+1]=Az[j] delta_z[j]+Bz[j] delta_u[j]`; absolute predictions are nominal plus deviation, retaining the affine linearization information.
 
-The condensed QP uses state, terminal, body-command and body-command-slew costs. Hard constraints cover body command amplitude, published-command rate and predicted body velocity-channel rate. Direct OSQP uses a fixed full sparsity pattern and warm starts. Queued commands can make early acceleration rows uncorrectable; these are diagnosed, and an unacceptable solve repeats the previous legal command.
+The condensed QP uses state, terminal, body-command and body-command-slew costs. Body command amplitude is always constrained. Published-command-rate and predicted body-velocity-rate constraints are independently configurable; the Artstein-matched fixed-heading comparison disables both extra hard constraints, while dedicated constrained experiments enable them. Direct OSQP uses a fixed full sparsity pattern and warm starts. Queued commands can make early acceleration rows uncorrectable; these are diagnosed, and an unacceptable solve repeats the previous legal command.
 
 The map baseline retains decoupled map velocity dynamics and transforms its native command to body coordinates for identical command constraints. A separate delayed first-order body actuator prediction imposes the same physical velocity-channel rate constraint without adding heading coupling to the baseline position model.
 

@@ -2,7 +2,7 @@
 
 本目录不依赖 ROS 2 或 Gazebo。它在相同非线性 body 系延迟对象上比较 map 系线性 Delay-Aware MPC 与 body 系 LTV-MPC。
 
-默认核心场景中，Leader 从 `(0.6, 0)` 出发，Follower 从 `(-9.4, 0)` 出发，初始中心距为 `10 m`；期望固定 map 编队距离仍为 `1 m`。默认仿真时长为 `60 s`。
+默认 fixed-heading 场景参考既有 Artstein 数值仿真：Leader 圆半径 `2 m`、速度 `0.45 m/s`，Follower 初态为 `(3.8,-0.5,-0.5,0,0,0)`，固定 map 偏移 `[-1,0] m`，命令分量上限为 `±1.0 m/s` 与 `±0.8 rad/s`。`tau=0.43 s`，但 `Td` 按当前项目要求保持 `0.35 s`。公平对比时关闭额外 command-rate 与 actual-velocity-rate QP硬约束，相关约束代码仍保留供专项实验使用。
 
 ## 测试
 
@@ -21,6 +21,14 @@ python3 homo_multirobot_formation_control/ltv_mpc_sim/run_experiments.py \
 ```
 
 该套件运行固定/变航向公平对比和四个约束专项，不重复预测域与参数失配扫描。
+
+仅运行当前重点 fixed-heading：
+
+```bash
+python3 homo_multirobot_formation_control/ltv_mpc_sim/run_experiments.py \
+  --config homo_multirobot_formation_control/ltv_mpc_sim/config/default.yaml \
+  --suite fixed
+```
 
 启动超调消融（独立保留原近距离初态，不受默认10 m场景影响）：
 

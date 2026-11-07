@@ -9,10 +9,10 @@ model:
 mpc:
   horizon: 20
   horizons: [20, 30, 40]
-  q: [80.0, 80.0, 16.0, 8.0, 8.0, 4.0]
-  q_terminal: [400.0, 400.0, 60.0, 14.0, 14.0, 7.0]
-  r: [0.18, 0.18, 0.10]
-  r_delta: [1.8, 1.8, 0.7]
+  q: [4.0, 4.0, 80.0, 2.0, 2.0, 10.0]
+  q_terminal: [20.0, 20.0, 400.0, 8.0, 8.0, 40.0]
+  r: [0.10, 0.10, 0.10]
+  r_delta: [0.20, 0.20, 0.20]
   osqp:
     eps_abs: 1.0e-5
     eps_rel: 1.0e-5
@@ -20,22 +20,25 @@ mpc:
     polish: false
 
 constraints:
-  command_abs: [0.45, 0.45, 0.8]
-  command_rate: [2.0, 2.0, 2.0]
-  actual_velocity_rate: [0.6, 0.6, 1.0]
+  command_abs: [1.0, 1.0, 0.8]
+  command_rate: [40.0, 40.0, 32.0]
+  actual_velocity_rate: [100.0, 100.0, 100.0]
+  enforce_command_rate: false
+  enforce_actual_velocity_rate: false
 
 formation:
   point_count: 4
   radius: 1.0
+  fixed_offset: [-1.0, 0.0]
 
 leader:
-  circle_radius: 0.6
-  linear_speed: 0.25
+  circle_radius: 2.0
+  linear_speed: 0.45
 
 simulation:
   duration: 60.0
   tail_window: 10.0
-  initial_follower_state: [-9.4, 0.0, 0.4, 0.0, 0.0, 0.0]
+  initial_follower_state: [3.8, -0.5, -0.5, 0.0, 0.0, 0.0]
 
 output:
   root: results

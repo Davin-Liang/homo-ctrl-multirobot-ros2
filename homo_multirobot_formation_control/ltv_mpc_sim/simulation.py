@@ -6,7 +6,7 @@ import numpy as np
 
 from .controllers import BodyLtvMpc, MapLinearMpc
 from .delay import DelayedNonlinearPlant
-from .reference import build_reference_horizon, select_fixed_offset
+from .reference import FormationSelection, build_reference_horizon, select_fixed_offset
 from .transforms import body_to_map, wrap_to_pi
 
 
@@ -75,9 +75,13 @@ def run_case(controller_name, scenario, config, plant_override=None):
     case = build_case(controller_name, scenario, config, plant_override)
     steps = int(round(scenario.duration / config.model.dt))
     leader_initial = scenario.leader.sample(0.0)
-    selection = select_fixed_offset(
-        leader_initial.state[:2], scenario.initial_follower_state[:2],
-        config.formation.point_count, config.formation.radius,
+    selection = (
+        FormationSelection(-1, config.formation.fixed_offset.copy())
+        if config.formation.fixed_offset is not None
+        else select_fixed_offset(
+            leader_initial.state[:2], scenario.initial_follower_state[:2],
+            config.formation.point_count, config.formation.radius,
+        )
     )
     previous = (np.zeros(3) if scenario.initial_command is None
                 else np.asarray(scenario.initial_command, dtype=float).copy())

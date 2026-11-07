@@ -80,6 +80,8 @@ class BoundsConfig:
     command_abs: np.ndarray
     command_rate: np.ndarray
     actual_velocity_rate: np.ndarray
+    enforce_command_rate: bool = True
+    enforce_actual_velocity_rate: bool = True
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -99,10 +101,17 @@ class BoundsConfig:
 class FormationConfig:
     point_count: int
     radius: float
+    fixed_offset: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         if self.point_count <= 0 or self.radius <= 0.0:
             raise ValueError("formation point count and radius must be positive")
+        if self.fixed_offset is not None:
+            offset = np.asarray(self.fixed_offset, dtype=float)
+            if offset.shape != (2,) or not np.all(np.isfinite(offset)):
+                raise ValueError("fixed_offset must contain two finite values")
+            offset.setflags(write=False)
+            object.__setattr__(self, "fixed_offset", offset)
 
 
 @dataclass(frozen=True)
@@ -202,10 +211,19 @@ class SimulationConfig:
                 actual_velocity_rate=np.asarray(
                     bounds_data["actual_velocity_rate"], dtype=float
                 ),
+                enforce_command_rate=bool(bounds_data.get("enforce_command_rate", True)),
+                enforce_actual_velocity_rate=bool(
+                    bounds_data.get("enforce_actual_velocity_rate", True)
+                ),
             ),
             formation=FormationConfig(
                 point_count=int(formation_data["point_count"]),
                 radius=float(formation_data["radius"]),
+                fixed_offset=(
+                    np.asarray(formation_data["fixed_offset"], dtype=float)
+                    if "fixed_offset" in formation_data
+                    else None
+                ),
             ),
             leader=LeaderConfig(
                 circle_radius=float(leader_data["circle_radius"]),
