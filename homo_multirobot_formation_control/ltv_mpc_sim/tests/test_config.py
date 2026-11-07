@@ -1,6 +1,8 @@
 import pytest
+import numpy as np
 
 from ltv_mpc_sim.config import SimulationConfig
+from ltv_mpc_sim.reference import CircleLeader
 
 
 def test_default_config_uses_seven_delay_steps(default_config_path):
@@ -35,3 +37,20 @@ def test_all_config_arrays_have_required_shapes(default_config_path):
     assert config.constraints.command_abs.shape == (3,)
     assert config.constraints.command_rate.shape == (3,)
     assert config.constraints.actual_velocity_rate.shape == (3,)
+
+
+def test_default_core_scenario_starts_ten_meters_apart_and_runs_sixty_seconds(
+    default_config_path,
+):
+    config = SimulationConfig.from_yaml(default_config_path)
+    leader = CircleLeader(
+        config.leader.circle_radius, config.leader.linear_speed, "fixed"
+    ).sample(0.0)
+
+    separation = np.linalg.norm(
+        config.simulation.initial_follower_state[:2] - leader.state[:2]
+    )
+
+    assert separation == pytest.approx(10.0)
+    assert config.simulation.duration == pytest.approx(60.0)
+    assert config.formation.radius == pytest.approx(1.0)

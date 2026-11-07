@@ -33,9 +33,9 @@ leader:
   linear_speed: 0.25
 
 simulation:
-  duration: 24.0
+  duration: 60.0
   tail_window: 10.0
-  initial_follower_state: [-0.2, -0.6, 0.4, 0.0, 0.0, 0.0]
+  initial_follower_state: [-9.4, 0.0, 0.4, 0.0, 0.0, 0.0]
 
 output:
   root: results

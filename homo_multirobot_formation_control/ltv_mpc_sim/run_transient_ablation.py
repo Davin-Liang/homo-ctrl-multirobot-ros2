@@ -23,6 +23,9 @@ from ltv_mpc_sim.reporting import compute_metrics, write_case_results
 from ltv_mpc_sim.simulation import Scenario, run_case
 
 
+TRANSIENT_INITIAL_STATE = np.array([-0.2, -0.6, 0.4, 0.0, 0.0, 0.0])
+
+
 @dataclass(frozen=True)
 class Variant:
     config: SimulationConfig
@@ -108,7 +111,7 @@ def run_ablation(config_path, output_dir=None, duration=8.0):
                 + config.model.tau * leader.follower_body_velocity_derivative(config.model.delay)
             )
         scenario = Scenario(name, leader, duration,
-                            config.simulation.initial_follower_state.copy(), initial_command)
+                            TRANSIENT_INITIAL_STATE.copy(), initial_command)
         log = run_case("body_ltv_mpc", scenario, variant.config)
         logs[name] = log
         write_case_results(output / name, log, compute_metrics(log, min(duration, 2.0)))
