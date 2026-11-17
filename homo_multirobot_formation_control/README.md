@@ -339,6 +339,25 @@ ros2 run homo_multirobot_formation_control measure_mocap_velocity_model.py \
 
 默认读 `/robot2/mocap/twist`、向 `/robot2/cmd_vel` 发布；可用 `--namespace /robot1` 切换。每次运行写入 `robot_traj/real/model_identification/<timestamp>/` 下的 `samples.csv`、`fit_summary.csv`、`metadata.json` 和 `comparison.png`。`--target` 必填；动捕超时、异常和脚本结束都会发布零速度。
 
+### 实物实验自动归位与同步录制
+
+先启动动捕和两台实车 bringup。复制
+`config/formation_real_auto_trial.yaml`，填写 Leader/Follower 的
+`*_start_x/y/yaw`，确认场地清空且急停可用后，将
+`targets_configured` 改为 `true`。随后执行：
+
+```bash
+ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
+  experiment_config:=/绝对路径/experiment_real.yaml \
+  trial_id:=trial_01
+```
+
+协调节点依次归位 Leader、Follower，稳定后用统一事件启动 Leader 绕圈、
+6D Map-HPC Artstein Follower 和记录器；记录器以该事件为 `t=0`。实验结束后统一停车并
+保存。下一轮仅更换 `trial_id`；输出目录仍为 `{tag}_{timestamp}`，不包含 trial ID。
+定位过期、归位超时、READY 丢失或车间距过小都会中止并发布零速度。自动归位不提供
+避障，禁止在未清空场地时使用。
+
 ## 完整联调
 
 ### 标准双机联调（robot1=Leader 仿真, robot2=Follower 仿真）
