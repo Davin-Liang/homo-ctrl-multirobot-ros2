@@ -17,9 +17,9 @@
     # 切换至新顶点所需的最小误差收益（m）。
     tol: 0.2
     # 控制器模型质量调参值，非实际质量。
-    mass: 2.0
+    mass: 2.18
     # 偏航转动惯量调参值。
-    I: 1.0
+    I: 0.01
     # 是否启用齐次控制升级。
     use_hpc: true
     # 控制循环频率（Hz）。
@@ -41,11 +41,11 @@
     # 执行器纯滞后时间（s）。
     Td: 0.35
     # 是否启用 Artstein 输入延迟补偿；false 时跳过命令历史积分与 Td 外推。
-    enable_artstein_compensation: false
+    enable_artstein_compensation: true
     # 额外前向预测时域（s）；小于等于 0 时沿用 max(tau, tau_yaw)。
     forward_prediction_horizon: 0.3
     # 是否启用 tau/tau_yaw 前向预测；false 时仍保留 Artstein Td 延迟补偿。
-    enable_forward_prediction: false
+    enable_forward_prediction: true
     # 全向轮滚动半径（m）。
     wheel_radius: 0.03
     # 机器人中心到车轮距离（m）。
@@ -69,7 +69,7 @@
     # Leader 命令速度增量低通时间常数（s）；0 表示关闭低通。
     leader_cmd_delta_lpf_tau: 0.10
     # 是否启用仿真电机延迟。
-    use_motor_delay: false
+    use_motor_delay: true
     # 电机一阶滞后时间常数（s）。
     motor_tau: 0.43
     # 传输延迟（s）。

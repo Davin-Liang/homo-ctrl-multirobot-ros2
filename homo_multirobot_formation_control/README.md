@@ -16,6 +16,7 @@
 | -------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------- | ---------------------------------- |
 | **6D Map HPC（无补偿）** | `formation_single_follower_6d_map_hpc.launch.py` | `formation_control_node_6d_map_hpc` | map 系固定偏移 + 当前测量 6D 状态 | 单一固定 `offset_map` | 初始化时计算 6D `k_lin`，无延迟补偿或前向预测 |
 | **6D Map HPC Artstein** | `formation_single_follower_6d_map_hpc_artstein.launch.py` | `formation_control_node_6d_map_hpc_artstein` | map 系固定偏移 + 平移/yaw Artstein 预测 | 单一固定 `offset_map` | 初始化时计算 6D `k_lin`，并以 `lpc2hpc_nd` 同步构建 HPC |
+| **6D Delay-Aware MPC** | `formation_single_follower_6d_delay_mpc.launch.py` | `formation_control_node_6d_delay_mpc` | map 系 6D 一阶滞后 + 7 步输入延迟预测 | map 系离散多边形 + `tol` 切换 | OSQP 约束 QP，map→body 后轮速缩放 |
 | **6D Artstein Disc + HOCBF**     | `formation_single_follower_6d_artstein_disc_hocbf.launch.py` | `formation_control_node_6d_artstein_disc_hocbf` | 同 6D Artstein Disc；预测 map 平移状态进入多圆柱 HOCBF-QP          | 离散多边形 + 局部切向通行偏置 | 保留 Artstein yaw 输出             |
 
 4D、4D Artstein、4D Artstein-LQR、6D、6D+OA、6D Disc 与 6D Artstein Disc 的版本说明、算法和启动示例见
@@ -96,6 +97,34 @@ ros2 launch homo_multirobot_formation_control \
 > 消除了 4D 版本中 map 系速度与 `cmd_vel` 车体系语义不匹配的问题。
 
 ## 参数详解
+
+### 启动（6D 延迟感知 MPC）
+
+该节点使用 OSQP 求解 map 系 6D 延迟感知 MPC。Follower 命令先发布至
+`cmd_vel_raw`，再由 `sim_motor_delay.py` 注入一阶执行器滞后与纯传输延迟后转发到
+`cmd_vel`。默认 `control_rate:=20.0`、`Td:=transport_delay:=0.35`，即精确 7 步
+输入延迟。
+
+```bash
+# 前提：已启动双机 Gazebo + EKF 定位链路
+ros2 launch homo_multirobot_localization sim_rf2o_ekf_two_robots.launch.py
+
+# 启动 MPC 与 Follower 延迟节点
+ros2 launch homo_multirobot_formation_control \
+  formation_single_follower_6d_delay_mpc.launch.py \
+  leader_ns:=/robot1 follower_ns:=/robot2 \
+  use_motor_delay:=true Td:=0.35 transport_delay:=0.35
+```
+
+默认值位于 `config/formation_single_follower_6d_delay_mpc.yaml`，支持以
+`参数名:=值` 覆盖。控制器每秒输出：
+
+```text
+MPC_DIAG status=... solve=...ms target=... scale=... cmd=(...)
+```
+
+其中 `status` 为 OSQP 状态，`solve` 为单次求解耗时，`target` 为当前离散编队点，
+`scale<1` 表示三轮轮速保护进行了等比例缩放。
 
 ### 启动（6D Map HPC，无补偿基线）
 

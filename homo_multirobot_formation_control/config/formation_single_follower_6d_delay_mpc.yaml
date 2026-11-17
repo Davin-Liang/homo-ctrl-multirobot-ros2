@@ -27,13 +27,13 @@
 
     # 阶段代价 Q：位置、偏航、平移速度、角速度误差权重。
     # 跟随过慢时优先小幅提高 q_pos/qf_pos；出现超调或摆动时降低 q_pos。
-    q_pos: 100.0
+    q_pos: 80.0
     q_yaw: 16.0
     q_vel: 8.0
     q_omega: 4.0
     # 终端代价 Qf：提高预测域末端的收敛权重。
     # qf_pos 通常为 q_pos 的 3～5 倍；过大可能使指令过于激进。
-    qf_pos: 300.0
+    qf_pos: 400.0
     qf_yaw: 60.0
     qf_vel: 14.0
     qf_omega: 7.0
@@ -41,7 +41,7 @@
     # 平移/yaw 抖动时提高 r_slew_linear/r_slew_omega；响应太钝时适当降低。
     r_linear: 0.18
     r_omega: 0.10
-    r_slew_linear: 1.2
+    r_slew_linear: 1.8
     r_slew_omega: 0.7
 
     # MPC map 系线/角速度硬上限。
