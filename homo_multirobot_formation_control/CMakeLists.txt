@@ -324,6 +324,11 @@ if(BUILD_TESTING)
     -m pytest -q
     ${CMAKE_CURRENT_SOURCE_DIR}/test/test_leader_circle_closed_loop.py)
 
+  add_test(NAME test_leader_circle_closed_loop_map
+    COMMAND ${Python3_EXECUTABLE}
+    -m pytest -q
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_leader_circle_closed_loop_map.py)
+
   add_executable(test_6d_map_hpc_artstein_controller
     test/test_6d_map_hpc_artstein_controller.cpp
   )

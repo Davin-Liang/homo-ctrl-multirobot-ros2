@@ -19,7 +19,10 @@ from geometry_msgs.msg import PoseStamped, TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from std_msgs.msg import String
 import tf2_ros
+
+from experiment_sync import ExperimentGate, event_qos, parse_abort
 
 
 def wrap_angle(angle: float) -> float:
@@ -182,6 +185,13 @@ class LeaderCircleClosedLoop(Node):
         self.declare_parameter('max_linear_accel', 0.25)
         self.declare_parameter('max_angular_vel', 0.8)
         self.declare_parameter('max_angular_accel', 1.0)
+        self.declare_parameter('wait_for_experiment_start', False)
+        self.declare_parameter('trial_id', 'trial_01')
+        self.declare_parameter('experiment_start_topic', '/experiment/start')
+        self.declare_parameter('experiment_stop_topic', '/experiment/stop')
+        self.declare_parameter('experiment_abort_topic', '/experiment/abort')
+        self.declare_parameter('experiment_ready_topic', '/experiment/leader_ready')
+        self.declare_parameter('ready_rate', 2.0)
 
         self.radius = float(self.get_parameter('radius').value)
         self.speed = float(self.get_parameter('speed').value)
@@ -205,6 +215,12 @@ class LeaderCircleClosedLoop(Node):
             self.get_parameter('max_angular_vel').value)
         self.max_angular_accel = float(
             self.get_parameter('max_angular_accel').value)
+        self.wait_for_experiment_start = bool(
+            self.get_parameter('wait_for_experiment_start').value)
+        self.trial_id = str(self.get_parameter('trial_id').value)
+        self.ready_rate = float(self.get_parameter('ready_rate').value)
+        self.experiment_gate = ExperimentGate(
+            self.wait_for_experiment_start, self.trial_id)
 
         if self.radius <= 0.0 or self.speed < 0.0 or self.rate <= 0.0:
             raise ValueError('radius and rate must be positive; speed must be non-negative')
@@ -216,6 +232,8 @@ class LeaderCircleClosedLoop(Node):
             raise ValueError("state_source must be 'odom_tf' or 'mocap'")
         if self.mocap_state_timeout <= 0.0:
             raise ValueError('mocap_state_timeout must be positive')
+        if self.ready_rate <= 0.0:
+            raise ValueError('ready_rate must be positive')
 
         direction_sign = 1.0 if self.direction == 'ccw' else -1.0
         if self.direction not in ('ccw', 'cw'):
@@ -238,6 +256,7 @@ class LeaderCircleClosedLoop(Node):
         self.mocap_twist_time: float | None = None
         self.last_command_map = np.zeros(2)
         self.last_omega_command = 0.0
+        self.last_ready_time = 0.0
 
         self.publisher = self.create_publisher(Twist, 'cmd_vel', 10)
         if self.state_source == 'odom_tf':
@@ -257,6 +276,21 @@ class LeaderCircleClosedLoop(Node):
             self.mocap_twist_subscription = self.create_subscription(
                 TwistStamped, twist_topic, self.mocap_twist_callback,
                 qos_profile_sensor_data)
+        if self.wait_for_experiment_start:
+            qos = event_qos()
+            self.ready_publisher = self.create_publisher(
+                String, str(self.get_parameter('experiment_ready_topic').value), qos)
+            self.start_subscription = self.create_subscription(
+                String, str(self.get_parameter('experiment_start_topic').value),
+                self.handle_experiment_start, qos)
+            self.stop_subscription = self.create_subscription(
+                String, str(self.get_parameter('experiment_stop_topic').value),
+                self.handle_experiment_stop, qos)
+            self.abort_subscription = self.create_subscription(
+                String, str(self.get_parameter('experiment_abort_topic').value),
+                self.handle_experiment_abort, qos)
+        else:
+            self.ready_publisher = None
         self.timer = self.create_timer(self.dt, self.timer_callback)
 
         self.get_logger().info(
@@ -366,9 +400,57 @@ class LeaderCircleClosedLoop(Node):
     def publish_zero(self) -> None:
         self.publisher.publish(Twist())
 
+    def reset_for_experiment_start(self) -> None:
+        self.p0 = self.position.copy()
+        self.start_time = self.now_seconds()
+        self.command_history.clear()
+        self.command_history.extend(
+            np.zeros(2) for _ in range(self.command_history.maxlen))
+        self.last_command_map = np.zeros(2)
+        self.last_omega_command = 0.0
+
+    def experiment_state_fresh(self, now: float) -> bool:
+        if (self.position is None or self.velocity_map is None or
+                self.yaw is None or not self.localization_valid):
+            return False
+        if self.state_source != 'mocap':
+            return True
+        return (
+            self.mocap_pose_time is not None and
+            self.mocap_twist_time is not None and
+            now - self.mocap_pose_time <= self.mocap_state_timeout and
+            now - self.mocap_twist_time <= self.mocap_state_timeout)
+
+    def publish_ready_if_fresh(self, now: float) -> None:
+        if (self.ready_publisher is None or
+                not self.experiment_state_fresh(now) or
+                now - self.last_ready_time < 1.0 / self.ready_rate):
+            return
+        message = String()
+        message.data = self.trial_id
+        self.ready_publisher.publish(message)
+        self.last_ready_time = now
+
+    def handle_experiment_start(self, message: String) -> None:
+        if self.experiment_gate.accept_start(message.data):
+            self.reset_for_experiment_start()
+
+    def handle_experiment_stop(self, message: String) -> None:
+        if self.experiment_gate.accept_stop(message.data):
+            self.publish_zero()
+
+    def handle_experiment_abort(self, message: String) -> None:
+        if self.experiment_gate.accept_abort(message.data):
+            _, reason = parse_abort(message.data)
+            self.get_logger().error(f'experiment aborted: {reason}')
+            self.publish_zero()
+
     def timer_callback(self) -> None:
+        now = self.now_seconds()
+        if not self.experiment_gate.running:
+            self.publish_ready_if_fresh(now)
+            return
         if self.state_source == 'mocap':
-            now = self.now_seconds()
             if (self.mocap_pose_time is None or self.mocap_twist_time is None or
                     now - self.mocap_pose_time > self.mocap_state_timeout or
                     now - self.mocap_twist_time > self.mocap_state_timeout):
@@ -379,7 +461,7 @@ class LeaderCircleClosedLoop(Node):
             self.publish_zero()
             return
 
-        elapsed = max(0.0, self.now_seconds() - self.start_time)
+        elapsed = max(0.0, now - self.start_time)
         predicted_position, predicted_velocity = predict_delayed_state(
             self.position, self.velocity_map, self.command_history, self.dt,
             self.td, self.tau_v)

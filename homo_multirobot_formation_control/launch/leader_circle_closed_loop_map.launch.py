@@ -44,6 +44,17 @@ def generate_launch_description():
         DeclareLaunchArgument('max_linear_accel', default_value='0.25'),
         DeclareLaunchArgument('max_angular_vel', default_value='0.8'),
         DeclareLaunchArgument('max_angular_accel', default_value='1.0'),
+        DeclareLaunchArgument('wait_for_experiment_start', default_value='false'),
+        DeclareLaunchArgument('trial_id', default_value='trial_01'),
+        DeclareLaunchArgument(
+            'experiment_start_topic', default_value='/experiment/start'),
+        DeclareLaunchArgument(
+            'experiment_stop_topic', default_value='/experiment/stop'),
+        DeclareLaunchArgument(
+            'experiment_abort_topic', default_value='/experiment/abort'),
+        DeclareLaunchArgument(
+            'experiment_ready_topic', default_value='/experiment/leader_ready'),
+        DeclareLaunchArgument('ready_rate', default_value='2.0'),
         Node(
             package='homo_multirobot_formation_control',
             executable='leader_circle_closed_loop_map.py',
@@ -73,6 +84,18 @@ def generate_launch_description():
                 'max_linear_accel': LaunchConfiguration('max_linear_accel'),
                 'max_angular_vel': LaunchConfiguration('max_angular_vel'),
                 'max_angular_accel': LaunchConfiguration('max_angular_accel'),
+                'wait_for_experiment_start': LaunchConfiguration(
+                    'wait_for_experiment_start'),
+                'trial_id': LaunchConfiguration('trial_id'),
+                'experiment_start_topic': LaunchConfiguration(
+                    'experiment_start_topic'),
+                'experiment_stop_topic': LaunchConfiguration(
+                    'experiment_stop_topic'),
+                'experiment_abort_topic': LaunchConfiguration(
+                    'experiment_abort_topic'),
+                'experiment_ready_topic': LaunchConfiguration(
+                    'experiment_ready_topic'),
+                'ready_rate': LaunchConfiguration('ready_rate'),
             }],
         ),
     ])
