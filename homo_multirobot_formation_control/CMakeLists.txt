@@ -23,6 +23,11 @@ find_package(osqp_vendor REQUIRED)
 find_package(osqp REQUIRED)
 get_filename_component(OSQP_PREFIX "${osqp_DIR}/../../.." ABSOLUTE)
 
+option(BUILD_LEGACY_CONTROLLERS
+  "Build controllers other than formation_control_node_6d_map_hpc_artstein"
+  OFF)
+
+if(BUILD_LEGACY_CONTROLLERS)
 add_executable(formation_control_node
   src/main.cpp
   src/formation_control_node.cpp
@@ -78,18 +83,22 @@ install(TARGETS formation_control_node_4d_artstein
   DESTINATION lib/${PROJECT_NAME}
 )
 
-  add_executable(formation_control_node_6d_map_hpc_artstein
-    src/main_6d_map_hpc_artstein.cpp
-    src/formation_control_node_6d_map_hpc_artstein.cpp
-  )
-  target_include_directories(formation_control_node_6d_map_hpc_artstein PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
-  )
-  ament_target_dependencies(formation_control_node_6d_map_hpc_artstein
-    rclcpp geometry_msgs std_msgs nav_msgs tf2 tf2_ros tf2_geometry_msgs)
-  target_link_libraries(formation_control_node_6d_map_hpc_artstein Eigen3::Eigen)
-  install(TARGETS formation_control_node_6d_map_hpc_artstein DESTINATION lib/${PROJECT_NAME})
+endif()
+
+add_executable(formation_control_node_6d_map_hpc_artstein
+  src/main_6d_map_hpc_artstein.cpp
+  src/formation_control_node_6d_map_hpc_artstein.cpp
+)
+target_include_directories(formation_control_node_6d_map_hpc_artstein PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+)
+ament_target_dependencies(formation_control_node_6d_map_hpc_artstein
+  rclcpp geometry_msgs std_msgs nav_msgs tf2 tf2_ros tf2_geometry_msgs)
+target_link_libraries(formation_control_node_6d_map_hpc_artstein Eigen3::Eigen)
+install(TARGETS formation_control_node_6d_map_hpc_artstein DESTINATION lib/${PROJECT_NAME})
+
+if(BUILD_LEGACY_CONTROLLERS)
 
 add_executable(formation_control_node_6d_map_hpc
   src/main_6d_map_hpc.cpp
@@ -185,6 +194,8 @@ target_include_directories(formation_control_node_6d_artstein_disc_hocbf PUBLIC
 ament_target_dependencies(formation_control_node_6d_artstein_disc_hocbf rclcpp geometry_msgs nav_msgs sensor_msgs tf2 tf2_ros tf2_geometry_msgs)
 target_link_libraries(formation_control_node_6d_artstein_disc_hocbf Eigen3::Eigen)
 install(TARGETS formation_control_node_6d_artstein_disc_hocbf DESTINATION lib/${PROJECT_NAME})
+
+endif()
 
 endif()
 

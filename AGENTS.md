@@ -254,17 +254,28 @@ MAKEFLAGS="-j1" colcon build --packages-select homo_multirobot_formation_control
 
 **3. 目标选择**
 
-> CMakeLists.txt 中默认注释掉部分旧 6D/OA 目标；当前包含 4D、4D Artstein、
-> 4D Artstein-LQR、6D Artstein Disc 与 6D Artstein Disc + HOCBF。
-> 如需使用默认未构建的旧目标，先在 CMakeLists.txt 中按需启用对应 target；
-> 编译完成后建议重新关闭，以减轻后续 ARM 编译的内存压力。
+> CMakeLists.txt 默认**只构建** `formation_control_node_6d_map_hpc_artstein`
+> （follower 板卡部署用的唯一控制器目标）。其余控制器（`formation_control_node`、
+> `formation_control_node_4d_artstein`、`formation_control_node_6d_map_hpc`、
+> `formation_control_node_6d_delay_mpc` 等）由 `BUILD_LEGACY_CONTROLLERS` 选项控制，
+> 默认为 `OFF`。
+> 需要构建旧目标时在该次 build 的 cmake 参数中显式打开：
+>
+> ```bash
+> colcon build --packages-select homo_multirobot_formation_control --symlink-install \
+>   --cmake-args -DBUILD_TESTING=OFF -DBUILD_LEGACY_CONTROLLERS=ON
+> ```
+>
+> 编译完成后建议重新用默认（OFF）编译，以减轻后续 ARM 编译的内存压力。
 
 **4. 编译后确认可执行文件**
 ```bash
 ls install/homo_multirobot_formation_control/lib/homo_multirobot_formation_control/
-# 当前至少包含: formation_control_node, formation_control_node_4d_artstein,
-# formation_control_node_4d_artstein_lqr, formation_control_node_6d_artstein_disc,
-# formation_control_node_6d_artstein_disc_hocbf
+# 默认（BUILD_LEGACY_CONTROLLERS=OFF）只包含:
+# formation_control_node_6d_map_hpc_artstein
+# 加 -DBUILD_LEGACY_CONTROLLERS=ON 时才会出现 formation_control_node、
+# formation_control_node_4d_artstein、formation_control_node_6d_map_hpc、
+# formation_control_node_6d_delay_mpc、formation_control_node_6d_artstein_disc 等旧目标
 ```
 
 **5. 编译后关闭 swap（可选，释放磁盘空间）**

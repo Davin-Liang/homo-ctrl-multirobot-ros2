@@ -358,6 +358,46 @@ ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.p
 定位过期、归位超时、READY 丢失或车间距过小都会中止并发布零速度。自动归位不提供
 避障，禁止在未清空场地时使用。
 
+#### 分阶段开关（`enable_leader_trajectory` / `enable_follower_control` / `enable_recording`）
+
+三个开关决定归位稳定后是否启动对应节点，默认值都在
+`config/formation_real_auto_trial.yaml` 中，默认全为 `false`：
+
+| 开关 | 为 `false` 时 | 为 `true` 时 |
+|------|---------------|--------------|
+| `enable_leader_trajectory` | 不启动 `leader_circle_closed_loop_map.py`，Leader 归位后保持停车 | 归位稳定后启动 Leader 绕圈 |
+| `enable_follower_control` | 不启动 `formation_control_node_6d_map_hpc_artstein`，Follower 归位后保持停车 | 归位稳定后启动编队控制器 |
+| `enable_recording` | 不启动 `record_trajectory.py`，不产生 CSV/PNG | 随 `start` 事件开始录制 |
+
+launch 参数同名，默认 `auto` 表示读取 YAML；也可在命令行直接覆盖。协调节点只等待
+**已启用**节点的 READY 心跳，未启用组件不会造成 READY 超时。三个开关全为 `false`
+时，两车归位稳定后协调节点发布停车、进入 `FINISHED` 并退出，因此可以单独验证自动
+归位是否准确：
+
+```bash
+# 只验证自动归位：不跑 Leader 绕圈、不跑 Follower 编队、不录制
+ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
+  experiment_config:=/绝对路径/experiment_real.yaml \
+  enable_leader_trajectory:=false \
+  enable_follower_control:=false \
+  enable_recording:=false
+
+# 只开 Follower 编队（Leader 静止，验证控制器跟随静止目标）
+ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
+  experiment_config:=/绝对路径/experiment_real.yaml \
+  enable_follower_control:=true
+
+# 全部启用（等价于三个开关都为 auto 且 YAML 中为 true）
+ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
+  experiment_config:=/绝对路径/experiment_real.yaml \
+  enable_leader_trajectory:=true \
+  enable_follower_control:=true \
+  enable_recording:=true
+```
+
+只关闭部分组件时，`/experiment/context` 中会记录 `enabled_components`，便于事后
+区分该轮实验是否真的跑了对应环节。
+
 ## 完整联调
 
 ### 标准双机联调（robot1=Leader 仿真, robot2=Follower 仿真）

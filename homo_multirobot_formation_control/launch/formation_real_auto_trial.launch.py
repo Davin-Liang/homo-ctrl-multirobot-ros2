@@ -40,18 +40,34 @@ def _load_experiment(path):
     return parameters
 
 
+def _resolve_switch(context, name, experiment):
+    value = LaunchConfiguration(name).perform(context).strip().lower()
+    if value == "auto":
+        configured = experiment.get(name, False)
+        if not isinstance(configured, bool):
+            raise RuntimeError(f"{name} in experiment_config must be true or false")
+        return configured
+    if value in ("true", "false"):
+        return value == "true"
+    raise RuntimeError(f"{name} must be auto, true, or false")
+
+
 def _setup(context):
     experiment_config = LaunchConfiguration("experiment_config").perform(context)
     controller_config = LaunchConfiguration("controller_config").perform(context)
     recorder_config = LaunchConfiguration("recorder_config").perform(context)
-    for name, path in (
-        ("controller_config", controller_config),
-        ("recorder_config", recorder_config),
-    ):
-        if not os.path.isfile(path):
-            raise RuntimeError(f"{name} does not exist: {path}")
-
     experiment = _load_experiment(experiment_config)
+    enable_leader = _resolve_switch(
+        context, "enable_leader_trajectory", experiment)
+    enable_follower = _resolve_switch(
+        context, "enable_follower_control", experiment)
+    enable_recording = _resolve_switch(
+        context, "enable_recording", experiment)
+    if enable_follower and not os.path.isfile(controller_config):
+        raise RuntimeError(f"controller_config does not exist: {controller_config}")
+    if enable_recording and not os.path.isfile(recorder_config):
+        raise RuntimeError(f"recorder_config does not exist: {recorder_config}")
+
     duration = float(experiment["duration"])
     trial_id = LaunchConfiguration("trial_id")
     leader_ns = LaunchConfiguration("leader_namespace")
@@ -67,6 +83,9 @@ def _setup(context):
             "trial_id": trial_id,
             "leader_ns": leader_ns,
             "follower_ns": follower_ns,
+            "enable_leader_trajectory": enable_leader,
+            "enable_follower_control": enable_follower,
+            "enable_recording": enable_recording,
         }],
     )
     leader = Node(
@@ -113,12 +132,22 @@ def _setup(context):
             "state_source": "mocap",
             "leader_ns": leader_ns,
             "follower_ns": follower_ns,
-            "controller_node_name": "formation_control_node_6d_map_hpc_artstein",
+            "controller_node_name": (
+                "formation_control_node_6d_map_hpc_artstein"
+                if enable_follower else ""),
             "triggered_recording": True,
             "trial_id": trial_id,
             "duration": duration,
         }],
     )
+
+    enabled_nodes = [(coordinator, "coordinator")]
+    if enable_leader:
+        enabled_nodes.append((leader, "leader"))
+    if enable_follower:
+        enabled_nodes.append((follower, "follower"))
+    if enable_recording:
+        enabled_nodes.append((recorder, "recorder"))
 
     shutdown_handlers = [
         RegisterEventHandler(OnProcessExit(
@@ -126,14 +155,9 @@ def _setup(context):
             on_exit=[EmitEvent(event=Shutdown(
                 reason=f"automatic trial process exited: {label}"))],
         ))
-        for node, label in (
-            (coordinator, "coordinator"),
-            (leader, "leader"),
-            (follower, "follower"),
-            (recorder, "recorder"),
-        )
+        for node, label in enabled_nodes
     ]
-    return [coordinator, leader, follower, recorder, *shutdown_handlers]
+    return [*[node for node, _ in enabled_nodes], *shutdown_handlers]
 
 
 def generate_launch_description():
@@ -144,6 +168,15 @@ def generate_launch_description():
         DeclareLaunchArgument("trial_id", default_value="trial_01"),
         DeclareLaunchArgument("leader_namespace", default_value="/robot1"),
         DeclareLaunchArgument("follower_namespace", default_value="/robot2"),
+        DeclareLaunchArgument(
+            "enable_leader_trajectory", default_value="auto",
+            description="auto uses experiment YAML; otherwise true or false"),
+        DeclareLaunchArgument(
+            "enable_follower_control", default_value="auto",
+            description="auto uses experiment YAML; otherwise true or false"),
+        DeclareLaunchArgument(
+            "enable_recording", default_value="auto",
+            description="auto uses experiment YAML; otherwise true or false"),
         DeclareLaunchArgument(
             "controller_config",
             default_value=os.path.join(

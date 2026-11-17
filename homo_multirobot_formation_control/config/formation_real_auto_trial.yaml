@@ -1,31 +1,62 @@
 experiment_trial_coordinator:
   ros__parameters:
+    # 安全锁：确认下方六个目标位姿正确后才能改为 true。
     targets_configured: false
+    # 本轮实验编号，仅写入同步事件和元数据，不进入输出目录名。
     trial_id: "trial_01"
+    # Leader 与 Follower 的 ROS 命名空间。
     leader_ns: "/robot1"
     follower_ns: "/robot2"
+
+    # 是否在归位完成后启动 Leader 圆轨迹；false 时 Leader 保持停止。
+    enable_leader_trajectory: false
+    # 是否在归位完成后启动 Follower 编队控制器；false 时 Follower 保持停止。
+    enable_follower_control: false
+    # 是否启动轨迹记录器；false 时不录制 CSV/图片。
+    # 三个 enable 参数全部为 false 时，只执行自动归位与稳定检查，然后停车退出。
+    enable_recording: false
+
+    # Leader 在 map 坐标系下的目标初始位姿（m、m、rad）。
     leader_start_x: 0.0
     leader_start_y: 0.0
     leader_start_yaw: 0.0
+    # Follower 在 map 坐标系下的目标初始位姿（m、m、rad）。
     follower_start_x: 2.0
     follower_start_y: 0.0
     follower_start_yaw: 0.0
+
+    # 自动归位控制循环频率（Hz）。
     rate: 20.0
+    # map 平面位置比例增益与航向比例增益。
     kp_position: 0.8
     kp_yaw: 1.5
+    # 归位阶段最大线速度（m/s）与最大角速度（rad/s）。
     max_linear_vel: 0.08
     max_angular_vel: 0.25
+    # 归位阶段最大线加速度（m/s²）与最大角加速度（rad/s²）。
     max_linear_accel: 0.12
     max_angular_accel: 0.5
+
+    # 判定到达目标的位置容差（m）与航向容差（rad）。
     position_tolerance: 0.03
     yaw_tolerance: 0.05
+    # 判定静止的线速度容差（m/s）与角速度容差（rad/s）。
     speed_tolerance: 0.02
     yaw_rate_tolerance: 0.05
+    # 两车必须连续满足位姿和速度容差的时间（s）。
     stable_duration: 1.0
+    # 动捕状态最大允许年龄（s），超时立即停车并中止。
     state_timeout: 0.15
+    # 每台车单独归位的最大允许时间（s）。
     positioning_timeout: 60.0
+    # 两车允许的最小中心距离（m），低于该值立即停车并中止。
     minimum_separation: 0.40
+
+    # 协调节点停止发布 cmd_vel 到实验节点接管命令之间的间隔（s）。
     command_handoff_duration: 0.10
+    # Leader/Follower/记录器 READY 心跳最大允许年龄（s）。
     ready_timeout: 1.0
+    # 归位后正式运行 Leader/Follower/记录器的时长（s）。
     duration: 30.0
+    # stop 后等待记录器保存完成消息的最长时间（s）。
     recording_done_timeout: 30.0

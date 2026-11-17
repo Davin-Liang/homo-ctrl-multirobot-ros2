@@ -61,6 +61,9 @@ def validate_trial_configuration(
     leader_target: PoseTarget,
     follower_target: PoseTarget,
     config: PositioningConfig,
+    enable_leader_trajectory: bool = True,
+    enable_follower_control: bool = True,
+    enable_recording: bool = True,
 ):
     if not targets_configured:
         raise ValueError("targets_configured must be true before motion")
@@ -71,7 +74,8 @@ def validate_trial_configuration(
     if not all(math.isfinite(value) for value in values):
         raise ValueError("target poses must be finite")
     return TrialCoordinatorCore(
-        trial_id, leader_target, follower_target, config)
+        trial_id, leader_target, follower_target, config,
+        enable_leader_trajectory, enable_follower_control, enable_recording)
 
 
 def publish_command(command, publisher):
@@ -118,6 +122,9 @@ class ExperimentTrialCoordinator(Node):
             leader_target,
             follower_target,
             config,
+            bool(self.get_parameter("enable_leader_trajectory").value),
+            bool(self.get_parameter("enable_follower_control").value),
+            bool(self.get_parameter("enable_recording").value),
         )
         self.rate = float(self.get_parameter("rate").value)
         if not math.isfinite(self.rate) or self.rate <= 0.0:
@@ -161,6 +168,9 @@ class ExperimentTrialCoordinator(Node):
             "trial_id": "trial_01",
             "leader_ns": "/robot1",
             "follower_ns": "/robot2",
+            "enable_leader_trajectory": False,
+            "enable_follower_control": False,
+            "enable_recording": False,
             "leader_start_x": 0.0,
             "leader_start_y": 0.0,
             "leader_start_yaw": 0.0,

@@ -164,6 +164,9 @@ class TrialCoordinatorCore:
         leader_target: PoseTarget,
         follower_target: PoseTarget,
         config: PositioningConfig,
+        enable_leader_trajectory: bool = True,
+        enable_follower_control: bool = True,
+        enable_recording: bool = True,
     ):
         if not trial_id:
             raise ValueError("trial_id must not be empty")
@@ -177,6 +180,9 @@ class TrialCoordinatorCore:
         self.leader_target = leader_target
         self.follower_target = follower_target
         self.config = config
+        self.enable_leader_trajectory = enable_leader_trajectory
+        self.enable_follower_control = enable_follower_control
+        self.enable_recording = enable_recording
         self.phase = Phase.WAIT_STATE
         self.phase_started_sec: float | None = None
         self.stable_since_sec: float | None = None
@@ -259,25 +265,32 @@ class TrialCoordinatorCore:
                 else 0.0
             ),
             "stable_duration_s": self.config.stable_duration,
+            "enabled_components": {
+                "leader_trajectory": self.enable_leader_trajectory,
+                "follower_control": self.enable_follower_control,
+                "recording": self.enable_recording,
+            },
         }
 
+    def _required_ready_values(self, ready_times: ReadyTimes):
+        values = []
+        if self.enable_leader_trajectory:
+            values.append(ready_times.leader_sec)
+        if self.enable_follower_control:
+            values.append(ready_times.follower_sec)
+        if self.enable_recording:
+            values.append(ready_times.recorder_sec)
+        return values
+
     def _ready_is_fresh(self, ready_times: ReadyTimes, now_sec: float) -> bool:
-        values = (
-            ready_times.leader_sec,
-            ready_times.follower_sec,
-            ready_times.recorder_sec,
-        )
+        values = self._required_ready_values(ready_times)
         return all(
             value is not None and 0.0 <= now_sec - value <= self.config.ready_timeout
             for value in values
         )
 
     def _ready_expired(self, ready_times: ReadyTimes, now_sec: float) -> bool:
-        values = (
-            ready_times.leader_sec,
-            ready_times.follower_sec,
-            ready_times.recorder_sec,
-        )
+        values = self._required_ready_values(ready_times)
         return any(
             value is not None and now_sec - value > self.config.ready_timeout
             for value in values
@@ -381,6 +394,10 @@ class TrialCoordinatorCore:
             return TickResult(self.phase, ZERO_COMMAND, ZERO_COMMAND)
 
         if self.phase is Phase.WAIT_READY:
+            if not self._required_ready_values(ready_times):
+                self._transition(Phase.FINISHED, now_sec)
+                return TickResult(
+                    self.phase, ZERO_COMMAND, ZERO_COMMAND, event="stop")
             if self._ready_expired(ready_times, now_sec):
                 return self._abort("ready heartbeat timeout")
             if not self._ready_is_fresh(ready_times, now_sec):
@@ -399,10 +416,13 @@ class TrialCoordinatorCore:
 
         if self.phase is Phase.RUNNING:
             if now_sec - self.run_started_sec >= self.config.duration:
-                self._transition(Phase.WAIT_RECORDING_DONE, now_sec)
-                self.done_wait_started_sec = now_sec
-                return TickResult(
-                    self.phase, ZERO_COMMAND, ZERO_COMMAND, event="stop")
+                if self.enable_recording:
+                    self._transition(Phase.WAIT_RECORDING_DONE, now_sec)
+                    self.done_wait_started_sec = now_sec
+                else:
+                    self._transition(Phase.FINISHED, now_sec)
+                return TickResult(self.phase, ZERO_COMMAND, ZERO_COMMAND,
+                                  event="stop")
             return TickResult(self.phase, None, None)
 
         if self.phase is Phase.WAIT_RECORDING_DONE:
