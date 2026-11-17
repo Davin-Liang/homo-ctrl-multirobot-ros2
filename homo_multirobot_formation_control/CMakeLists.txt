@@ -282,6 +282,10 @@ if(BUILD_TESTING)
     COMMAND ${Python3_EXECUTABLE} -m pytest -q
     ${CMAKE_CURRENT_SOURCE_DIR}/test/test_record_trajectory_yaml.py)
 
+  add_test(NAME test_experiment_trial_core
+    COMMAND ${Python3_EXECUTABLE} -m pytest -q
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_experiment_trial_core.py)
+
   add_test(NAME test_launch_yaml_defaults
     COMMAND ${Python3_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/test/test_launch_yaml_defaults.py)
