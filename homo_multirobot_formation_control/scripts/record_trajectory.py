@@ -25,6 +25,7 @@ from rclpy.qos import qos_profile_sensor_data
 from rcl_interfaces.srv import GetParameters, ListParameters
 from geometry_msgs.msg import PoseStamped, TwistStamped
 from nav_msgs.msg import Odometry
+from std_msgs.msg import String
 import tf2_ros
 import matplotlib
 matplotlib.use('Agg')
@@ -37,6 +38,13 @@ import time
 import math
 import yaml
 from datetime import datetime
+
+from experiment_sync import (
+    ExperimentGate,
+    event_qos,
+    parse_abort,
+    parse_context,
+)
 
 PARAMETER_VALUE_FIELDS = {
     1: 'bool_value',
@@ -68,6 +76,15 @@ RECORDER_PARAMETER_DEFAULTS = {
     'trial_id': 'trial_01',
     'controller': '',
     'state_source': 'ekf_tf',
+    'triggered_recording': False,
+    'experiment_start_topic': '/experiment/start',
+    'experiment_stop_topic': '/experiment/stop',
+    'experiment_abort_topic': '/experiment/abort',
+    'experiment_context_topic': '/experiment/context',
+    'experiment_ready_topic': '/experiment/recorder_ready',
+    'experiment_done_topic': '/experiment/recording_done',
+    'ready_rate': 2.0,
+    'experiment_state_timeout': 0.2,
 }
 
 
@@ -284,6 +301,15 @@ class TrajectoryRecorder(Node):
         self.controller = self.get_parameter('controller').value
         self.state_source = validate_state_source(
             self.get_parameter('state_source').value)
+        self.triggered_recording = bool(
+            self.get_parameter('triggered_recording').value)
+        self.ready_rate = float(self.get_parameter('ready_rate').value)
+        self.experiment_state_timeout = float(
+            self.get_parameter('experiment_state_timeout').value)
+        if self.ready_rate <= 0.0 or self.experiment_state_timeout <= 0.0:
+            raise ValueError('ready_rate and experiment_state_timeout must be positive')
+        self.experiment_gate = ExperimentGate(
+            self.triggered_recording, self.trial_id)
 
         # 查询控制器参数 + 延迟节点参数（自动生成 tag 和图上标题）
         self.ctrl_params = self._query_controller_params()
@@ -295,16 +321,27 @@ class TrajectoryRecorder(Node):
         # 输出到 {out_dir}/{mode}/ 子目录
         out_subdir = os.path.join(self.out_dir, self.mode)
         os.makedirs(out_subdir, exist_ok=True)
+        self.output_writable = os.access(out_subdir, os.W_OK)
 
-        self.t1_x = []; self.t1_y = []; self.t1_t = []
-        self.t1_vx = []; self.t1_vy = []; self.t1_v = []
-        self.t1_yaw = []; self.t1_omega = []
-        self.t2_x = []; self.t2_y = []; self.t2_t = []
-        self.t2_vx = []; self.t2_vy = []; self.t2_v = []
-        self.t2_yaw = []; self.t2_omega = []
+        self._clear_samples()
 
         self.t0 = None
         self.done = False
+        self.recording_active = not self.triggered_recording
+        self.experiment_context = None
+        self.experiment_status = 'legacy' if not self.triggered_recording else 'armed'
+        self.abort_reason = None
+        self.ready_at = None
+        self.started_at = None
+        self.stopped_at = None
+        self.saved_at = None
+        self.last_ready_publish = 0.0
+        self.leader_state_update = None
+        self.follower_state_update = None
+        self.leader_pose_update = None
+        self.leader_twist_update = None
+        self.follower_pose_update = None
+        self.follower_twist_update = None
 
         if self.state_source == 'ekf_tf':
             self.tf_buffer = tf2_ros.Buffer()
@@ -319,6 +356,7 @@ class TrajectoryRecorder(Node):
             self.follower_mocap_pose = None
             self.follower_mocap_twist = None
             self._create_mocap_subscriptions()
+        self._create_experiment_interfaces()
         self.timer = self.create_timer(0.1, self.check_done)
 
         leader_short = self.leader_ns.lstrip('/')
@@ -329,6 +367,14 @@ class TrajectoryRecorder(Node):
             f'记录中... leader={self.leader_ns} follower={self.follower_ns} '
             f'时长={self.duration:.0f}s 模式={self.mode} 状态源={self.state_source} 标签={self.tag or "无"}'
             + (f' 理想半径={self.ideal_radius:.1f}m' if self.ideal_radius > 0 else ''))
+
+    def _clear_samples(self):
+        self.t1_x = []; self.t1_y = []; self.t1_t = []
+        self.t1_vx = []; self.t1_vy = []; self.t1_v = []
+        self.t1_yaw = []; self.t1_omega = []
+        self.t2_x = []; self.t2_y = []; self.t2_t = []
+        self.t2_vx = []; self.t2_vy = []; self.t2_v = []
+        self.t2_yaw = []; self.t2_omega = []
 
     def _create_mocap_subscriptions(self):
         """创建与动捕适配器 SensorData QoS 匹配的状态订阅。"""
@@ -344,6 +390,119 @@ class TrajectoryRecorder(Node):
         self.follower_twist_sub = self.create_subscription(
             TwistStamped, self.follower_ns + '/mocap/twist', self.cb_follower_mocap_twist,
             qos_profile_sensor_data)
+
+    def _create_experiment_interfaces(self):
+        if not self.triggered_recording:
+            self.ready_publisher = None
+            self.done_publisher = None
+            return
+        qos = event_qos()
+        self.ready_publisher = self.create_publisher(
+            String, self.get_parameter('experiment_ready_topic').value, qos)
+        self.done_publisher = self.create_publisher(
+            String, self.get_parameter('experiment_done_topic').value, qos)
+        self.context_subscription = self.create_subscription(
+            String, self.get_parameter('experiment_context_topic').value,
+            self.handle_context, qos)
+        self.start_subscription = self.create_subscription(
+            String, self.get_parameter('experiment_start_topic').value,
+            self.handle_start, qos)
+        self.stop_subscription = self.create_subscription(
+            String, self.get_parameter('experiment_stop_topic').value,
+            self.handle_stop, qos)
+        self.abort_subscription = self.create_subscription(
+            String, self.get_parameter('experiment_abort_topic').value,
+            self.handle_abort, qos)
+
+    def handle_context(self, message):
+        try:
+            context = parse_context(message.data)
+        except ValueError as exc:
+            self.get_logger().error(str(exc))
+            return
+        if context['trial_id'] == self.trial_id:
+            self.experiment_context = context
+
+    def handle_start(self, message):
+        if (self.experiment_context is None or
+                self.experiment_context.get('trial_id') !=
+                self.experiment_gate.trial_id):
+            self.get_logger().info('等待匹配的 experiment context')
+            return
+        if not self.experiment_gate.accept_start(message.data):
+            return
+        self._clear_samples()
+        self.t0 = time.time()
+        self.recording_active = True
+        self.done = False
+        self.experiment_status = 'running'
+        self.started_at = datetime.now().isoformat()
+
+    def handle_stop(self, message):
+        if not self.experiment_gate.accept_stop(message.data) or self.done:
+            return
+        self.recording_active = False
+        self.done = True
+        self.experiment_status = 'completed'
+        self.stopped_at = datetime.now().isoformat()
+        self.saved_at = datetime.now().isoformat()
+        self._save_and_plot()
+        done = String()
+        done.data = self.experiment_gate.trial_id
+        self.done_publisher.publish(done)
+
+    def handle_abort(self, message):
+        if not self.experiment_gate.accept_abort(message.data) or self.done:
+            return
+        _, self.abort_reason = parse_abort(message.data)
+        self.recording_active = False
+        self.done = True
+        self.experiment_status = 'aborted'
+        self.stopped_at = datetime.now().isoformat()
+        self.saved_at = datetime.now().isoformat()
+        self._save_and_plot()
+
+    def experiment_ready(self, now):
+        if not self.triggered_recording or getattr(self, 'done', False):
+            return False
+        context_matches = (
+            self.experiment_context is not None and
+            self.experiment_context.get('trial_id') == self.trial_id)
+        if self.state_source == 'mocap':
+            states_complete = all((
+                self.leader_mocap_pose, self.leader_mocap_twist,
+                self.follower_mocap_pose, self.follower_mocap_twist))
+            updates = [
+                getattr(self, 'leader_pose_update', self.leader_state_update),
+                getattr(self, 'leader_twist_update', self.leader_state_update),
+                getattr(self, 'follower_pose_update', self.follower_state_update),
+                getattr(self, 'follower_twist_update', self.follower_state_update),
+            ]
+        else:
+            states_complete = self.leader_state_update is not None and (
+                self.follower_state_update is not None)
+            updates = [self.leader_state_update, self.follower_state_update]
+        states_fresh = all(
+            updated is not None and
+            now - updated <= self.experiment_state_timeout
+            for updated in updates)
+        return bool(
+            context_matches and states_complete and states_fresh and
+            self.output_writable)
+
+    def publish_experiment_ready(self):
+        if self.ready_publisher is None:
+            return
+        now = time.monotonic()
+        if (not self.experiment_ready(now) or
+                now - self.last_ready_publish < 1.0 / self.ready_rate):
+            return
+        message = String()
+        message.data = self.trial_id
+        self.ready_publisher.publish(message)
+        self.last_ready_publish = now
+        if self.ready_at is None:
+            self.ready_at = datetime.now().isoformat()
 
     def _query_controller_params(self):
         """从 follower 命名空间下的控制器节点读取参数。"""
@@ -459,7 +618,7 @@ class TrajectoryRecorder(Node):
                 tf_yaw)
 
     def _record(self, msg, ns, xl, yl, tl, vxl, vyl, vl, yawl, omegal):
-        if self.done:
+        if self.done or (self.triggered_recording and not self.recording_active):
             return
         pos = self._odom_to_map(ns, msg)
         if pos is None:
@@ -482,7 +641,7 @@ class TrajectoryRecorder(Node):
         omegal.append(msg.twist.twist.angular.z)
 
     def _record_mocap(self, pose, twist, xl, yl, tl, vxl, vyl, vl, yawl, omegal):
-        if self.done:
+        if self.done or (self.triggered_recording and not self.recording_active):
             return
         x, y, yaw, vx, vy, omega = mocap_sample(pose, twist)
         now = time.time()
@@ -499,9 +658,11 @@ class TrajectoryRecorder(Node):
         omegal.append(omega)
 
     def cb_leader(self, msg):
+        self.leader_state_update = time.monotonic()
         self._record(msg, self.leader_ns, self.t1_x, self.t1_y, self.t1_t,
                      self.t1_vx, self.t1_vy, self.t1_v, self.t1_yaw, self.t1_omega)
     def cb_follower(self, msg):
+        self.follower_state_update = time.monotonic()
         self._record(msg, self.follower_ns, self.t2_x, self.t2_y, self.t2_t,
                      self.t2_vx, self.t2_vy, self.t2_v, self.t2_yaw, self.t2_omega)
 
@@ -511,6 +672,8 @@ class TrajectoryRecorder(Node):
 
     def cb_leader_mocap_pose(self, msg):
         self.leader_mocap_pose = msg
+        self.leader_pose_update = time.monotonic()
+        self.leader_state_update = self.leader_pose_update
         if self._mocap_ready():
             self._record_mocap(
                 msg, self.leader_mocap_twist, self.t1_x, self.t1_y, self.t1_t,
@@ -518,9 +681,13 @@ class TrajectoryRecorder(Node):
 
     def cb_leader_mocap_twist(self, msg):
         self.leader_mocap_twist = msg
+        self.leader_twist_update = time.monotonic()
+        self.leader_state_update = self.leader_twist_update
 
     def cb_follower_mocap_pose(self, msg):
         self.follower_mocap_pose = msg
+        self.follower_pose_update = time.monotonic()
+        self.follower_state_update = self.follower_pose_update
         if self._mocap_ready():
             self._record_mocap(
                 msg, self.follower_mocap_twist, self.t2_x, self.t2_y, self.t2_t,
@@ -528,13 +695,21 @@ class TrajectoryRecorder(Node):
 
     def cb_follower_mocap_twist(self, msg):
         self.follower_mocap_twist = msg
+        self.follower_twist_update = time.monotonic()
+        self.follower_state_update = self.follower_twist_update
 
     def check_done(self):
-        if self.done or self.t0 is None:
+        if self.done:
+            return
+        if self.triggered_recording:
+            self.publish_experiment_ready()
+            return
+        if self.t0 is None:
             return
         if time.time() - self.t0 >= self.duration:
             self.done = True
             self._save_and_plot()
+            rclpy.shutdown()
 
     def _build_experiment_dir(self):
         """创建本次运行的独立实验目录。"""
@@ -565,7 +740,7 @@ class TrajectoryRecorder(Node):
                         'distance_m'])
             n2 = len(self.t2_t)
             n1 = len(self.t1_t)
-            for i2 in range(n2):
+            for i2 in range(n2 if n1 else 0):
                 t = self.t2_t[i2]
                 fx = self.t2_x[i2]
                 fy = self.t2_y[i2]
@@ -619,6 +794,7 @@ class TrajectoryRecorder(Node):
     def _save_metadata(self, experiment_dir):
         """保存本次实验的元数据。"""
         yaml_path = os.path.join(experiment_dir, 'metadata.yaml')
+        context = getattr(self, 'experiment_context', None) or {}
         metadata = {
             'schema_version': 1,
             'trial_id': self.trial_id,
@@ -640,6 +816,22 @@ class TrajectoryRecorder(Node):
             'target_index': None,
             'desired_follower_x': None,
             'desired_follower_y': None,
+            'experiment': {
+                'status': getattr(self, 'experiment_status', 'legacy'),
+                'trial_id': self.trial_id,
+                'target_initial_poses': context.get('target_initial_poses', {}),
+                'measured_initial_poses': context.get(
+                    'measured_initial_poses', {}),
+                'initial_pose_errors': context.get('initial_pose_errors', {}),
+                'ready_at': getattr(self, 'ready_at', None),
+                'started_at': getattr(self, 'started_at', None),
+                'stopped_at': getattr(self, 'stopped_at', None),
+                'saved_at': getattr(self, 'saved_at', None),
+                'positioning_duration_s': context.get(
+                    'positioning_duration_s'),
+                'stable_duration_s': context.get('stable_duration_s'),
+                'abort_reason': getattr(self, 'abort_reason', None),
+            },
             'files': {
                 'csv': 'raw.csv',
                 'plots': list(PLOT_FILENAMES),
@@ -762,7 +954,6 @@ class TrajectoryRecorder(Node):
         self._save_csv(experiment_dir)
         self._plot_and_save(experiment_dir)
         self._save_metadata(experiment_dir)
-        rclpy.shutdown()
 
 
 def cleanup_node(node):

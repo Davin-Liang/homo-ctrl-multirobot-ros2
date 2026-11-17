@@ -3,15 +3,18 @@ import importlib.util
 import math
 from pathlib import Path
 from types import SimpleNamespace
+import sys
 
 import pytest
 import yaml
 from geometry_msgs.msg import PoseStamped, TwistStamped
 from rclpy.qos import qos_profile_sensor_data
+from std_msgs.msg import String
 
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = PACKAGE_DIR / "scripts" / "record_trajectory.py"
+sys.path.insert(0, str(SCRIPT_PATH.parent))
 SPEC = importlib.util.spec_from_file_location("record_trajectory", SCRIPT_PATH)
 module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(module)
@@ -25,6 +28,87 @@ def test_default_yaml_has_all_recorder_parameters():
     assert isinstance(defaults["duration"], (int, float))
     assert defaults["trial_id"] == "trial_01"
     assert set(defaults) == set(module.RECORDER_PARAMETER_DEFAULTS)
+
+
+def test_triggered_recording_requires_context_and_matching_start(monkeypatch):
+    monkeypatch.setattr(module.time, "time", lambda: 123.0)
+    cleared = []
+    recorder = SimpleNamespace(
+        experiment_gate=module.ExperimentGate(True, "trial_01"),
+        experiment_context=None,
+        recording_active=False,
+        done=False,
+        t0=None,
+        _clear_samples=lambda: cleared.append(True),
+        get_logger=lambda: FakeLogger(),
+    )
+    wrong = String(data="trial_02")
+    right = String(data="trial_01")
+
+    module.TrajectoryRecorder.handle_start(recorder, wrong)
+    module.TrajectoryRecorder.handle_start(recorder, right)
+    assert not recorder.recording_active
+
+    recorder.experiment_context = {"trial_id": "trial_01"}
+    module.TrajectoryRecorder.handle_start(recorder, right)
+    assert recorder.recording_active
+    assert recorder.t0 == 123.0
+    assert cleared == [True]
+
+
+def test_triggered_stop_saves_once_and_publishes_done(monkeypatch):
+    monkeypatch.setattr(module.time, "time", lambda: 200.0)
+    saved = []
+    published = []
+    recorder = SimpleNamespace(
+        experiment_gate=module.ExperimentGate(True, "trial_01"),
+        recording_active=True,
+        done=False,
+        experiment_status="running",
+        _save_and_plot=lambda: saved.append(True),
+        done_publisher=SimpleNamespace(
+            publish=lambda message: published.append(message.data)),
+    )
+    recorder.experiment_gate.accept_start("trial_01")
+    message = String(data="trial_01")
+
+    module.TrajectoryRecorder.handle_stop(recorder, message)
+    module.TrajectoryRecorder.handle_stop(recorder, message)
+
+    assert saved == [True]
+    assert published == ["trial_01"]
+    assert recorder.experiment_status == "completed"
+    assert recorder.done
+
+
+def test_experiment_directory_does_not_add_trial_id(tmp_path):
+    recorder = SimpleNamespace(
+        out_dir=str(tmp_path), mode="real", tag="controller",
+        trial_id="trial_03")
+
+    path = module.TrajectoryRecorder._build_experiment_dir(recorder)
+
+    assert "trial_03" not in Path(path).name
+
+
+def test_matching_context_is_required_for_triggered_ready():
+    recorder = SimpleNamespace(
+        triggered_recording=True,
+        trial_id="trial_01",
+        experiment_context=None,
+        state_source="mocap",
+        leader_mocap_pose=PoseStamped(),
+        leader_mocap_twist=TwistStamped(),
+        follower_mocap_pose=PoseStamped(),
+        follower_mocap_twist=TwistStamped(),
+        leader_state_update=10.0,
+        follower_state_update=10.0,
+        experiment_state_timeout=0.2,
+        output_writable=True,
+    )
+    assert not module.TrajectoryRecorder.experiment_ready(recorder, 10.1)
+    recorder.experiment_context = {"trial_id": "trial_01"}
+    assert module.TrajectoryRecorder.experiment_ready(recorder, 10.1)
 
 
 def test_recorder_defaults_do_not_include_redundant_metadata_parameters():
@@ -201,6 +285,21 @@ def test_save_csv_writes_map_velocity_and_attitude_columns(tmp_path):
     ]
     assert rows[1][6:8] == ['0.1000', '0.2000']
     assert rows[1][13:15] == ['0.7000', '0.8000']
+
+
+def test_save_csv_keeps_header_when_only_follower_has_diagnostic_sample(tmp_path):
+    recorder = SimpleNamespace(
+        t1_t=[], t1_x=[], t1_y=[], t1_vx=[], t1_vy=[],
+        t1_yaw=[], t1_omega=[],
+        t2_t=[0.0], t2_x=[3.0], t2_y=[4.0], t2_vx=[0.5], t2_vy=[0.6],
+        t2_yaw=[0.7], t2_omega=[0.8],
+        get_logger=lambda: FakeLogger(),
+    )
+
+    module.TrajectoryRecorder._save_csv(recorder, tmp_path)
+
+    rows = list(csv.reader((tmp_path / 'raw.csv').open(encoding='utf-8')))
+    assert len(rows) == 1
 
 
 def test_unwrap_yaw_series_removes_pi_boundary_jump():

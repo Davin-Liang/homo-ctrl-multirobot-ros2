@@ -19,3 +19,12 @@
     # ekf_tf 
     # mocap
     state_source: "ekf_tf"
+    triggered_recording: false
+    experiment_start_topic: "/experiment/start"
+    experiment_stop_topic: "/experiment/stop"
+    experiment_abort_topic: "/experiment/abort"
+    experiment_context_topic: "/experiment/context"
+    experiment_ready_topic: "/experiment/recorder_ready"
+    experiment_done_topic: "/experiment/recording_done"
+    ready_rate: 2.0
+    experiment_state_timeout: 0.2
