@@ -9,20 +9,20 @@ experiment_trial_coordinator:
     follower_ns: "/robot2"
 
     # 是否在归位完成后启动 Leader 圆轨迹；false 时 Leader 保持停止。
-    enable_leader_trajectory: false
+    enable_leader_trajectory: true
     # 是否在归位完成后启动 Follower 编队控制器；false 时 Follower 保持停止。
-    enable_follower_control: false
+    enable_follower_control: true
     # 是否启动轨迹记录器；false 时不录制 CSV/图片。
     # 三个 enable 参数全部为 false 时，只执行自动归位与稳定检查，然后停车退出。
-    enable_recording: false
+    enable_recording: true
 
     # Leader 在 map 坐标系下的目标初始位姿（m、m、rad）。
-    leader_start_x: 0.0
-    leader_start_y: 0.0
+    leader_start_x: 0.367
+    leader_start_y: -0.112
     leader_start_yaw: 0.0
     # Follower 在 map 坐标系下的目标初始位姿（m、m、rad）。
-    follower_start_x: 2.0
-    follower_start_y: 0.0
+    follower_start_x: -2.441
+    follower_start_y: -0.112
     follower_start_yaw: 0.0
 
     # 自动归位控制循环频率（Hz）。
@@ -31,15 +31,20 @@ experiment_trial_coordinator:
     kp_position: 0.8
     kp_yaw: 1.5
     # 归位阶段最大线速度（m/s）与最大角速度（rad/s）。
-    max_linear_vel: 0.08
+    max_linear_vel: 0.12
     max_angular_vel: 0.25
     # 归位阶段最大线加速度（m/s²）与最大角加速度（rad/s²）。
     max_linear_accel: 0.12
     max_angular_accel: 0.5
+    # 克服地面静摩擦的最小线速度（m/s）与最小角速度（rad/s）：误差仍超出
+    # 容差时命令不低于该值，避免近目标处速度太小导致底盘不动、归位超时。
+    # 需大于 kp*容差（线速度 0.8*0.02=0.016，角速度 1.5*0.04=0.06）才起作用。
+    min_linear_vel: 0.06
+    min_angular_vel: 0.10
 
     # 判定到达目标的位置容差（m）与航向容差（rad）。
-    position_tolerance: 0.03
-    yaw_tolerance: 0.05
+    position_tolerance: 0.02
+    yaw_tolerance: 0.04
     # 判定静止的线速度容差（m/s）与角速度容差（rad/s）。
     speed_tolerance: 0.02
     yaw_rate_tolerance: 0.05
@@ -57,6 +62,6 @@ experiment_trial_coordinator:
     # Leader/Follower/记录器 READY 心跳最大允许年龄（s）。
     ready_timeout: 1.0
     # 归位后正式运行 Leader/Follower/记录器的时长（s）。
-    duration: 30.0
+    duration: 45.0
     # stop 后等待记录器保存完成消息的最长时间（s）。
     recording_done_timeout: 30.0

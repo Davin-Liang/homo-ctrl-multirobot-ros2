@@ -12,10 +12,10 @@ def generate_launch_description():
             'namespace', default_value='robot1',
             description='Leader robot namespace without a leading slash'),
         DeclareLaunchArgument(
-            'use_sim_time', default_value='true',
+            'use_sim_time', default_value='false',
             description='Use simulation clock'),
-        DeclareLaunchArgument('radius', default_value='2.0'),
-        DeclareLaunchArgument('speed', default_value='0.2'),
+        DeclareLaunchArgument('radius', default_value='0.6'),
+        DeclareLaunchArgument('speed', default_value='0.25'),
         DeclareLaunchArgument('heading', default_value='0.0'),
         DeclareLaunchArgument('direction', default_value='ccw'),
         DeclareLaunchArgument(
@@ -23,7 +23,7 @@ def generate_launch_description():
             description='Circle start endpoint: top or bottom'),
         DeclareLaunchArgument('rate', default_value='20.0'),
         DeclareLaunchArgument('odom_topic', default_value='odometry/filtered'),
-        DeclareLaunchArgument('state_source', default_value='odom_tf',
+        DeclareLaunchArgument('state_source', default_value='mocap',
                               description='odom_tf or mocap'),
         DeclareLaunchArgument('mocap_pose_topic', default_value='mocap/pose'),
         DeclareLaunchArgument('mocap_twist_topic', default_value='mocap/twist'),

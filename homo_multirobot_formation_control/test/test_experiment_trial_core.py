@@ -58,6 +58,56 @@ def test_map_error_rotates_to_body_and_saturates():
     assert command == pytest.approx((0.0, -0.08, 0.25), abs=1e-9)
 
 
+def test_minimum_linear_speed_overcomes_static_friction():
+    cfg = core.PositioningConfig(
+        kp_position=0.8, position_tolerance=0.03, min_linear_vel=0.03)
+    command = core.compute_pose_command(
+        core.PlanarState(0.0, 0.0, 0.0, 0, 0, 0, 1.0),
+        core.PoseTarget(0.035, 0.0, 0.0),
+        cfg,
+    )
+    # 0.8 * 0.035 = 0.028 低于最小速度，抬到 0.03 且方向不变
+    assert math.hypot(command[0], command[1]) == pytest.approx(0.03)
+    assert command[1] == pytest.approx(0.0)
+    assert command[0] > 0.0
+
+
+def test_minimum_linear_speed_is_skipped_inside_tolerance():
+    cfg = core.PositioningConfig(
+        kp_position=0.8, position_tolerance=0.03, min_linear_vel=0.03)
+    command = core.compute_pose_command(
+        core.PlanarState(0.0, 0.0, 0.0, 0, 0, 0, 1.0),
+        core.PoseTarget(0.028, 0.0, 0.0),
+        cfg,
+    )
+    assert math.hypot(command[0], command[1]) == pytest.approx(
+        0.8 * 0.028)
+
+
+def test_minimum_angular_speed_overcomes_static_friction():
+    cfg = core.PositioningConfig(
+        kp_yaw=1.5, yaw_tolerance=0.04, min_angular_vel=0.10)
+    outside = core.compute_pose_command(
+        core.PlanarState(0.0, 0.0, 0.0, 0, 0, 0, 1.0),
+        core.PoseTarget(0.0, 0.0, 0.06),
+        cfg,
+    )
+    assert outside[2] == pytest.approx(0.10)
+    inside = core.compute_pose_command(
+        core.PlanarState(0.0, 0.0, 0.0, 0, 0, 0, 1.0),
+        core.PoseTarget(0.0, 0.0, 0.04),
+        cfg,
+    )
+    assert inside[2] == pytest.approx(1.5 * 0.04)
+
+
+def test_minimum_speed_must_be_positive():
+    with pytest.raises(ValueError, match="min_linear_vel"):
+        core.PositioningConfig(min_linear_vel=0.0)
+    with pytest.raises(ValueError, match="min_angular_vel"):
+        core.PositioningConfig(min_angular_vel=0.0)
+
+
 def test_command_rate_limit_caps_linear_vector_and_yaw_delta():
     limited = core.limit_command(
         (0.0, 0.0, 0.0),

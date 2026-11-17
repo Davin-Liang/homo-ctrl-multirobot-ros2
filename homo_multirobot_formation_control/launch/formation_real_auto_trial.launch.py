@@ -97,6 +97,7 @@ def _setup(context):
         parameters=[{
             "use_sim_time": False,
             "state_source": "mocap",
+            "mocap_state_timeout": LaunchConfiguration("mocap_state_timeout"),
             "radius": LaunchConfiguration("leader_radius"),
             "speed": LaunchConfiguration("leader_speed"),
             "heading": LaunchConfiguration("leader_heading"),
@@ -115,6 +116,7 @@ def _setup(context):
         parameters=[controller_config, {
             "use_sim_time": False,
             "state_source": "mocap",
+            "mocap_state_timeout": LaunchConfiguration("mocap_state_timeout"),
             "leader_ns": leader_ns,
             "follower_ns": follower_ns,
             "wait_for_experiment_start": True,
@@ -189,8 +191,13 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "recorder_config",
             default_value=os.path.join(SHARE, "config", "record_trajectory.yaml")),
-        DeclareLaunchArgument("leader_radius", default_value="2.0"),
-        DeclareLaunchArgument("leader_speed", default_value="0.2"),
+        DeclareLaunchArgument("leader_radius", default_value="0.6"),
+        DeclareLaunchArgument("leader_speed", default_value="0.25"),
+        DeclareLaunchArgument(
+            "mocap_state_timeout", default_value="0.15",
+            description=(
+                "Leader/Follower mocap pose/twist timeout before zeroing "
+                "cmd_vel (s)")),
         DeclareLaunchArgument("leader_heading", default_value="0.0"),
         DeclareLaunchArgument("leader_direction", default_value="ccw"),
         DeclareLaunchArgument("leader_start_side", default_value="top"),

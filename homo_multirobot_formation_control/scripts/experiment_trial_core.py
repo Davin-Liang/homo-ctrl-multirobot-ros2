@@ -48,6 +48,10 @@ class PositioningConfig:
     max_angular_vel: float = 0.25
     max_linear_accel: float = 0.12
     max_angular_accel: float = 0.5
+    # 克服地面静摩擦的最小速度：误差仍超出容差时，命令不低于该值，
+    # 否则近目标处 P 项太小会导致底盘“不动”，最终归位超时。
+    min_linear_vel: float = 0.03
+    min_angular_vel: float = 0.10
     position_tolerance: float = 0.03
     yaw_tolerance: float = 0.05
     speed_tolerance: float = 0.02
@@ -97,9 +101,19 @@ def compute_pose_command(
 ) -> Command:
     error_x = target.x - state.x
     error_y = target.y - state.y
+    distance = math.hypot(error_x, error_y)
     desired_x = config.kp_position * error_x
     desired_y = config.kp_position * error_y
     magnitude = math.hypot(desired_x, desired_y)
+    if (
+        distance > config.position_tolerance
+        and 0.0 < magnitude < config.min_linear_vel
+    ):
+        # 仍在容差外但速度过低：抬到最小速度，避免静摩擦导致原地不动。
+        scale = config.min_linear_vel / magnitude
+        desired_x *= scale
+        desired_y *= scale
+        magnitude = config.min_linear_vel
     if magnitude > config.max_linear_vel:
         scale = config.max_linear_vel / magnitude
         desired_x *= scale
@@ -109,7 +123,13 @@ def compute_pose_command(
     sine = math.sin(state.yaw)
     body_x = cosine * desired_x + sine * desired_y
     body_y = -sine * desired_x + cosine * desired_y
-    yaw_command = config.kp_yaw * wrap_angle(target.yaw - state.yaw)
+    yaw_error = wrap_angle(target.yaw - state.yaw)
+    yaw_command = config.kp_yaw * yaw_error
+    if (
+        abs(yaw_error) > config.yaw_tolerance
+        and abs(yaw_command) < config.min_angular_vel
+    ):
+        yaw_command = math.copysign(config.min_angular_vel, yaw_error)
     yaw_command = max(
         -config.max_angular_vel,
         min(config.max_angular_vel, yaw_command),

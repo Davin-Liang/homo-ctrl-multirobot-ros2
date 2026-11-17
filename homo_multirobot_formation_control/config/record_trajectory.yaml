@@ -5,20 +5,20 @@
     duration: 45.0
     out_dir: ""
     radius: 1.0
-    mode: "sim"
-    tag: "6d_delay_mpc"
+    mode: "real"
+    tag: "real_test"
     # 控制器节点名：用于读取参数并写入 metadata.yaml；可直接取消下列任一行的注释。
     # 原版 4D: "formation_control_node"
     # 4D Artstein: "formation_control_node_4d_artstein"
     # 6D Map-HPC Artstein: "formation_control_node_6d_map_hpc_artstein"
     # 6D Artstein Disc: "formation_control_node_6d_artstein_disc"
     # formation_control_node_6d_delay_mpc 
-    controller_node_name: "formation_control_node_6d_delay_mpc"
+    controller_node_name: "real_test"
     trial_id: "trial_01"
-    controller: "6d_delay_mpc"
+    controller: "real_test"
     # ekf_tf 
     # mocap
-    state_source: "ekf_tf"
+    state_source: "mocap"
     triggered_recording: false
     experiment_start_topic: "/experiment/start"
     experiment_stop_topic: "/experiment/stop"

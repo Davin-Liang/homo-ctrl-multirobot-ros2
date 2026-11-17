@@ -257,6 +257,14 @@ class LeaderCircleClosedLoop(Node):
         self.last_command_map = np.zeros(2)
         self.last_omega_command = 0.0
         self.last_ready_time = 0.0
+        self.stale_since: float | None = None
+        self.last_timer_sec: float | None = None
+        self.last_slip_warn = 0.0
+        self.last_zero_warn = 0.0
+        self.last_status_log = 0.0
+        self.stall_since: float | None = None
+        self.last_stall_warn = 0.0
+        self.pose_track: Deque[Tuple[float, np.ndarray]] = deque(maxlen=400)
 
         self.publisher = self.create_publisher(Twist, 'cmd_vel', 10)
         if self.state_source == 'odom_tf':
@@ -360,6 +368,10 @@ class LeaderCircleClosedLoop(Node):
         self.position = position
         self.yaw = yaw
         self.mocap_pose_time = self.now_seconds()
+        self.pose_track.append((self.mocap_pose_time, position.copy()))
+        while (len(self.pose_track) > 2
+               and self.mocap_pose_time - self.pose_track[0][0] > 2.0):
+            self.pose_track.popleft()
         self.initialize_if_ready()
 
     def mocap_twist_callback(self, message: TwistStamped) -> None:
@@ -445,19 +457,81 @@ class LeaderCircleClosedLoop(Node):
             self.get_logger().error(f'experiment aborted: {reason}')
             self.publish_zero()
 
+    def mocap_stale_reason(self, now: float) -> str:
+        """返回动捕状态过期原因，空字符串表示 pose/twist 均新鲜。"""
+        if self.state_source != 'mocap':
+            return ''
+        pose_age = (
+            None if self.mocap_pose_time is None
+            else now - self.mocap_pose_time)
+        twist_age = (
+            None if self.mocap_twist_time is None
+            else now - self.mocap_twist_time)
+        stale_pose = pose_age is None or pose_age > self.mocap_state_timeout
+        stale_twist = (
+            twist_age is None or twist_age > self.mocap_state_timeout)
+        if not (stale_pose or stale_twist):
+            if self.stale_since is not None:
+                self.get_logger().info(
+                    'mocap state recovered after '
+                    f'{now - self.stale_since:.3f} s of zero cmd_vel')
+                self.stale_since = None
+            return ''
+        if self.stale_since is None:
+            self.stale_since = now
+        pose_text = 'never' if pose_age is None else f'{pose_age * 1e3:.0f} ms'
+        twist_text = (
+            'never' if twist_age is None else f'{twist_age * 1e3:.0f} ms')
+        return (
+            f'mocap stale pose={pose_text} twist={twist_text} '
+            f'limit={self.mocap_state_timeout * 1e3:.0f} ms')
+
+    def pose_speed_over_window(self, window: float = 0.3) -> float | None:
+        """用动捕位姿差分估计真实速度，避免 twist 单路抖动造成误判。"""
+        if len(self.pose_track) < 2:
+            return None
+        latest_time, latest_position = self.pose_track[-1]
+        for sample_time, sample_position in reversed(self.pose_track):
+            span = latest_time - sample_time
+            if span >= window:
+                return float(
+                    np.linalg.norm(latest_position - sample_position) / span)
+        return None
+
     def timer_callback(self) -> None:
         now = self.now_seconds()
         if not self.experiment_gate.running:
             self.publish_ready_if_fresh(now)
             return
-        if self.state_source == 'mocap':
-            if (self.mocap_pose_time is None or self.mocap_twist_time is None or
-                    now - self.mocap_pose_time > self.mocap_state_timeout or
-                    now - self.mocap_twist_time > self.mocap_state_timeout):
-                self.localization_valid = False
-        if (self.position is None or self.velocity_map is None or
-                self.yaw is None or self.p0 is None or
-                self.start_time is None or not self.localization_valid):
+        if self.last_timer_sec is not None:
+            loop_gap = now - self.last_timer_sec
+            if loop_gap > 3.0 * self.dt and now - self.last_slip_warn >= 1.0:
+                self.last_slip_warn = now
+                self.get_logger().warn(
+                    f'control loop slipped: {loop_gap * 1e3:.0f} ms gap '
+                    f'(nominal {self.dt * 1e3:.0f} ms)')
+        self.last_timer_sec = now
+        stale_reason = self.mocap_stale_reason(now)
+        if stale_reason:
+            self.localization_valid = False
+        missing = []
+        if self.position is None:
+            missing.append('pose')
+        if self.velocity_map is None:
+            missing.append('twist')
+        if self.yaw is None:
+            missing.append('yaw')
+        if self.p0 is None or self.start_time is None:
+            missing.append('reference')
+        if not self.localization_valid and not stale_reason:
+            missing.append('localization_invalid')
+        if stale_reason:
+            missing.append(stale_reason)
+        if missing:
+            if now - self.last_zero_warn >= 1.0:
+                self.last_zero_warn = now
+                self.get_logger().warn(
+                    'publishing zero cmd_vel: ' + ', '.join(missing))
             self.publish_zero()
             return
 
@@ -500,6 +574,54 @@ class LeaderCircleClosedLoop(Node):
         self.last_command_map = final_map_command
         self.last_omega_command = omega_command
         self.command_history.appendleft(final_map_command.copy())
+
+        pose_speed = self.pose_speed_over_window()
+        twist_speed = math.hypot(
+            self.velocity_map[0], self.velocity_map[1])
+        pose_text = 'n/a' if pose_speed is None else f'{pose_speed:.3f}'
+
+        if now - self.last_status_log >= 5.0:
+            self.last_status_log = now
+            pose_age = (
+                'n/a' if self.mocap_pose_time is None
+                else f'{(now - self.mocap_pose_time) * 1e3:.0f} ms')
+            twist_age = (
+                'n/a' if self.mocap_twist_time is None
+                else f'{(now - self.mocap_twist_time) * 1e3:.0f} ms')
+            self.get_logger().info(
+                'cmd health: cmd=(%+.3f,%+.3f) omega=%+.3f '
+                '|v|=%.3f m/s pose_v=%s m/s twist_v=%.3f m/s '
+                'pose_age=%s twist_age=%s'
+                % (
+                    message.linear.x, message.linear.y,
+                    message.angular.z, math.hypot(*body_command),
+                    pose_text, twist_speed, pose_age, twist_age))
+
+        # 指令明显非零但车没动：摩擦/驱动/串口/急停等底盘侧问题。
+        # 用位姿差分判断"是不是真的没动"，避免 twist 单路抖动造成误报。
+        cmd_speed = math.hypot(body_command[0], body_command[1])
+        motion_speed = twist_speed if pose_speed is None else pose_speed
+        if cmd_speed >= 0.08 and motion_speed <= 0.02:
+            if self.stall_since is None:
+                self.stall_since = now
+            elif (now - self.stall_since >= 1.0
+                  and now - self.last_stall_warn >= 1.0):
+                self.last_stall_warn = now
+                self.get_logger().warn(
+                    f'cmd {cmd_speed:.3f} m/s but pose_v={pose_text} '
+                    f'twist_v={twist_speed:.3f} m/s for '
+                    f'{now - self.stall_since:.2f} s at '
+                    f'({self.position[0]:+.3f},{self.position[1]:+.3f}) '
+                    '-> robot not following command '
+                    '(friction/driver/serial/estop?)')
+        elif self.stall_since is not None:
+            if motion_speed > 0.02 and now - self.stall_since >= 0.3:
+                self.get_logger().info(
+                    'robot motion restored after '
+                    f'{now - self.stall_since:.2f} s '
+                    f'(pose_v={motion_speed:.3f} m/s at '
+                    f'({self.position[0]:+.3f},{self.position[1]:+.3f}))')
+            self.stall_since = None
 
 
 def main(args=None) -> None:
