@@ -12,6 +12,7 @@ find_package(eigen3_cmake_module REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
@@ -260,10 +261,17 @@ install(PROGRAMS
   scripts/virtual_leader_circle.py
   scripts/measure_motor_latency.py
   scripts/measure_mocap_velocity_model.py
+  scripts/experiment_trial_coordinator.py
   scripts/measure_cross_machine_delay.py
   scripts/sim_motor_delay.py
   scripts/sim_4d_hpc_artstein_compare.py
   scripts/sim_6d_disc_artstein_compare.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+install(FILES
+  scripts/experiment_sync.py
+  scripts/experiment_trial_core.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -285,6 +293,14 @@ if(BUILD_TESTING)
   add_test(NAME test_experiment_trial_core
     COMMAND ${Python3_EXECUTABLE} -m pytest -q
     ${CMAKE_CURRENT_SOURCE_DIR}/test/test_experiment_trial_core.py)
+
+  add_test(NAME test_experiment_sync
+    COMMAND ${Python3_EXECUTABLE} -m pytest -q
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_experiment_sync.py)
+
+  add_test(NAME test_experiment_trial_coordinator
+    COMMAND ${Python3_EXECUTABLE} -m pytest -q
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_experiment_trial_coordinator.py)
 
   add_test(NAME test_launch_yaml_defaults
     COMMAND ${Python3_EXECUTABLE}

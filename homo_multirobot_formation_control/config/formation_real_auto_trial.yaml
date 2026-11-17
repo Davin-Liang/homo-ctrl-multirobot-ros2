@@ -1,0 +1,31 @@
+experiment_trial_coordinator:
+  ros__parameters:
+    targets_configured: false
+    trial_id: "trial_01"
+    leader_ns: "/robot1"
+    follower_ns: "/robot2"
+    leader_start_x: 0.0
+    leader_start_y: 0.0
+    leader_start_yaw: 0.0
+    follower_start_x: 2.0
+    follower_start_y: 0.0
+    follower_start_yaw: 0.0
+    rate: 20.0
+    kp_position: 0.8
+    kp_yaw: 1.5
+    max_linear_vel: 0.08
+    max_angular_vel: 0.25
+    max_linear_accel: 0.12
+    max_angular_accel: 0.5
+    position_tolerance: 0.03
+    yaw_tolerance: 0.05
+    speed_tolerance: 0.02
+    yaw_rate_tolerance: 0.05
+    stable_duration: 1.0
+    state_timeout: 0.15
+    positioning_timeout: 60.0
+    minimum_separation: 0.40
+    command_handoff_duration: 0.10
+    ready_timeout: 1.0
+    duration: 30.0
+    recording_done_timeout: 30.0
