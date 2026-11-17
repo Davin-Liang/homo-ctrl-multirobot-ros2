@@ -34,6 +34,9 @@ def _load_experiment(path):
             "experiment_trial_coordinator.ros__parameters") from exc
     if not isinstance(parameters, dict) or "duration" not in parameters:
         raise RuntimeError("experiment_config must define duration")
+    if parameters.get("targets_configured") is not True:
+        raise RuntimeError(
+            "experiment_config is locked: set targets_configured to true")
     return parameters
 
 
