@@ -52,6 +52,7 @@ WAIT_STATE
   -> SETTLE
   -> WAIT_READY
   -> RUNNING
+  -> WAIT_RECORDING_DONE
   -> FINISHED
 ```
 
@@ -86,7 +87,13 @@ Leader 持续接收零命令，Follower 低速移动到固定目标位姿。Foll
 
 ### RUNNING
 
-协调节点从开始事件计时。到达 `duration` 后发布停止事件，并等待记录器确认保存完成。
+协调节点从开始事件计时。到达 `duration` 后发布停止事件，并进入
+`WAIT_RECORDING_DONE`。
+
+### WAIT_RECORDING_DONE
+
+两车保持零速度，协调节点等待与当前 `trial_id` 匹配的 `recording_done`。超过保存超时
+仍未收到确认时进入 `ABORT`，收到确认后进入 `FINISHED`。
 
 ### FINISHED 与 ABORT
 
@@ -122,6 +129,7 @@ positioning_timeout: 60.0
 minimum_separation: 0.40
 command_handoff_duration: 0.10
 ready_timeout: 1.0
+recording_done_timeout: 30.0
 ```
 
 目标位姿没有安全默认值，必须在实验配置中显式提供且为有限数值。配置缺失或非法时，
@@ -136,6 +144,7 @@ trial。逻辑话题包括：
 /experiment/start
 /experiment/stop
 /experiment/abort
+/experiment/context
 /experiment/leader_ready
 /experiment/follower_ready
 /experiment/recorder_ready
@@ -144,7 +153,10 @@ trial。逻辑话题包括：
 
 开始、停止、READY 和保存完成事件使用 `std_msgs/msg/String`，其 `data` 为精确的
 `trial_id`；中止事件同样使用字符串，格式固定为 `<trial_id>\t<reason>`，仅在第一个
-制表符处分隔。READY 在暂停阶段周期发布，协调节点只接受 `ready_timeout` 内收到的
+制表符处分隔。`context` 使用 `std_msgs/msg/String` 携带 JSON，包含 trial ID、目标与
+实测初始位姿、初始误差、归位耗时和稳定时长；协调节点进入 `WAIT_READY` 时先发布
+transient-local context，记录器收到匹配 context 后才可发布 READY。READY 在暂停阶段
+周期发布，协调节点只接受 `ready_timeout` 内收到的
 心跳。每个节点只处理与当前 `trial_id` 匹配且尚未消费的事件，忽略重复事件。
 `trial_id` 只写入元数据和关联同步事件，不加入输出目录名，也不影响控制算法。
 
@@ -189,6 +201,7 @@ trial。逻辑话题包括：
 - 查询控制器和延迟节点参数；
 - 创建全部状态订阅；
 - 确认 Leader/Follower 都有完整且新鲜的状态；
+- 已收到与当前 trial 匹配的 `/experiment/context`；
 - 确认输出根目录可写；
 - 发布 `recorder_ready`。
 
