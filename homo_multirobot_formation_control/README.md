@@ -341,16 +341,21 @@ ros2 run homo_multirobot_formation_control measure_mocap_velocity_model.py \
 
 ### 实物实验自动归位与同步录制
 
-先启动动捕和两台实车 bringup。复制
+先启动动捕和两台实车 bringup。编辑仓库内的
 `config/formation_real_auto_trial.yaml`，填写 Leader/Follower 的
 `*_start_x/y/yaw`，确认场地清空且急停可用后，将
-`targets_configured` 改为 `true`。随后执行：
+`targets_configured` 改为 `true`。随后直接执行（不带参数即读取仓库内该文件）：
 
 ```bash
 ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
-  experiment_config:=/绝对路径/experiment_real.yaml \
   trial_id:=trial_01
 ```
+
+如需每轮实验各用一份参数快照，可另存为 `/绝对路径/experiment_real.yaml` 再显式传入
+`experiment_config:=...`；`experiment_config` 接受绝对路径，省略时默认使用
+`share/homo_multirobot_formation_control/config/formation_real_auto_trial.yaml`
+（`--symlink-install` 下软链回仓库源码里的同名文件）。`targets_configured` 仍为
+`false` 时 launch 会报 "experiment_config is locked" 并拒绝启动。
 
 协调节点依次归位 Leader、Follower，稳定后用统一事件启动 Leader 绕圈、
 6D Map-HPC Artstein Follower 和记录器；记录器以该事件为 `t=0`。实验结束后统一停车并

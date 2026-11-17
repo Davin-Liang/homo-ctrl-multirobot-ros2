@@ -164,7 +164,11 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             "experiment_config",
-            description="Absolute path to configured real-trial YAML"),
+            default_value=os.path.join(
+                SHARE, "config", "formation_real_auto_trial.yaml"),
+            description=(
+                "Path to configured real-trial YAML; defaults to the "
+                "repository config")),
         DeclareLaunchArgument("trial_id", default_value="trial_01"),
         DeclareLaunchArgument("leader_namespace", default_value="/robot1"),
         DeclareLaunchArgument("follower_namespace", default_value="/robot2"),
