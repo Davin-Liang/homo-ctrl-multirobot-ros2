@@ -25,6 +25,7 @@
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <std_msgs/msg/string.hpp>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 
@@ -32,6 +33,7 @@
 #include "homo_multirobot_formation_control/artstein_predictor_nd.hpp"
 #include "homo_multirobot_formation_control/kinematic_constraint.hpp"
 #include "homo_multirobot_formation_control/leader_command_delta_feedforward.hpp"
+#include "homo_multirobot_formation_control/experiment_sync_gate.hpp"
 
 class FormationController6DMapHpcArtstein : public rclcpp::Node
 {
@@ -52,6 +54,8 @@ private:
   Eigen::VectorXd predict_leader_state(const Eigen::VectorXd& x,
                                        double horizon) const;
   Eigen::VectorXd predict_follower_state(const State6D& measured);
+  void reset_for_experiment_start();
+  void publish_ready_if_fresh(const rclcpp::Time& now);
 
   static double wrap_angle(double a);
   static Eigen::Vector2d body_to_map(double yaw, const Eigen::Vector2d& v_body);
@@ -73,6 +77,10 @@ private:
   double leader_cmd_timeout_ = 0.15;
   double leader_cmd_delta_lpf_tau_ = 0.10;
   bool enable_leader_cmd_feedforward_ = false;
+  bool wait_for_experiment_start_ = false;
+  std::string trial_id_ = "trial_01";
+  double ready_rate_ = 2.0;
+  formation_control::ExperimentSyncGate experiment_gate_{false, "trial_01"};
 
   std::unique_ptr<formation_control::MapHpcController6DArtstein> ctrl_;
   formation_control::KinematicConstraint constraint_;
@@ -90,6 +98,9 @@ private:
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr leader_sub_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr follower_sub_;
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr leader_cmd_sub_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr experiment_start_sub_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr experiment_stop_sub_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr experiment_abort_sub_;
   nav_msgs::msg::Odometry::SharedPtr leader_odom_;
   nav_msgs::msg::Odometry::SharedPtr follower_odom_;
   rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr leader_mocap_pose_sub_, follower_mocap_pose_sub_;
@@ -98,13 +109,16 @@ private:
   geometry_msgs::msg::TwistStamped::SharedPtr leader_mocap_twist_, follower_mocap_twist_;
   geometry_msgs::msg::Twist::SharedPtr leader_cmd_;
   rclcpp::Time leader_mocap_received_{0, 0, RCL_ROS_TIME}, follower_mocap_received_{0, 0, RCL_ROS_TIME};
+  rclcpp::Time leader_mocap_twist_received_{0, 0, RCL_ROS_TIME}, follower_mocap_twist_received_{0, 0, RCL_ROS_TIME};
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_pub_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr follower_ready_pub_;
   rclcpp::TimerBase::SharedPtr timer_;
 
   rclcpp::Time leader_odom_stamp_{0, 0, RCL_ROS_TIME};
   rclcpp::Time follower_odom_stamp_{0, 0, RCL_ROS_TIME};
   rclcpp::Time leader_cmd_received_{0, 0, RCL_ROS_TIME};
   rclcpp::Time last_diag_time_{0, 0, RCL_ROS_TIME};
+  rclcpp::Time last_ready_time_{0, 0, RCL_ROS_TIME};
   int diag_tick_ = 0;
   double sum_leader_age_ = 0.0;
   double sum_ekf_age_ = 0.0;

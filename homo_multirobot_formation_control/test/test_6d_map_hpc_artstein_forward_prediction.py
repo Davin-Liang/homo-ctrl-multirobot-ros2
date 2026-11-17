@@ -29,6 +29,20 @@ class Test6DMapHpcArtsteinForwardPrediction(unittest.TestCase):
         )
         self.assertIn("double forward_prediction_horizon_", header)
 
+    def test_experiment_gate_resets_all_delayed_control_state(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        header = HEADER.read_text(encoding="utf-8")
+
+        self.assertIn(
+            'declare_parameter("wait_for_experiment_start", false)', source)
+        self.assertIn('declare_parameter("trial_id", "trial_01")', source)
+        self.assertIn("void reset_for_experiment_start", header)
+        self.assertIn("follower_vcmd_map_hist_.clear()", source)
+        self.assertIn("follower_wcmd_hist_.clear()", source)
+        self.assertIn("leader_cmd_feedforward_->reset()", source)
+        self.assertIn("if (!experiment_gate_.running())", source)
+        self.assertIn("follower_ready_pub_->publish", source)
+
 
 if __name__ == "__main__":
     unittest.main()

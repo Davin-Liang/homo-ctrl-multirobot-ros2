@@ -51,6 +51,18 @@ public:
     return filtered_delta_;
   }
 
+  void reset()
+  {
+    have_previous_command_ = false;
+    have_filtered_delta_ = false;
+    pending_ = false;
+    previous_received_sec_ = 0.0;
+    last_received_sec_ = 0.0;
+    previous_command_map_.setZero();
+    raw_delta_.setZero();
+    filtered_delta_.setZero();
+  }
+
   Eigen::Vector2d raw_delta() const { return raw_delta_; }
   Eigen::Vector2d filtered_delta() const { return filtered_delta_; }
   double last_received_sec() const { return last_received_sec_; }

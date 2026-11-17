@@ -35,11 +35,27 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
   follower_ns_ = declare_parameter("follower_ns", "/robot2");
   state_source_ = declare_parameter("state_source", "ekf_tf");
   mocap_state_timeout_ = declare_parameter("mocap_state_timeout", 0.10);
+  wait_for_experiment_start_ =
+      declare_parameter("wait_for_experiment_start", false);
+  trial_id_ = declare_parameter("trial_id", "trial_01");
+  const std::string experiment_start_topic = declare_parameter(
+      "experiment_start_topic", "/experiment/start");
+  const std::string experiment_stop_topic = declare_parameter(
+      "experiment_stop_topic", "/experiment/stop");
+  const std::string experiment_abort_topic = declare_parameter(
+      "experiment_abort_topic", "/experiment/abort");
+  const std::string experiment_ready_topic = declare_parameter(
+      "experiment_ready_topic", "/experiment/follower_ready");
+  ready_rate_ = declare_parameter("ready_rate", 2.0);
+  experiment_gate_ = ExperimentSyncGate(wait_for_experiment_start_, trial_id_);
   if (state_source_ != "ekf_tf" && state_source_ != "mocap") {
     throw std::invalid_argument("6D Map HPC: state_source must be ekf_tf or mocap");
   }
   if (mocap_state_timeout_ <= 0.0) {
     throw std::invalid_argument("6D Map HPC: mocap_state_timeout must be positive");
+  }
+  if (ready_rate_ <= 0.0) {
+    throw std::invalid_argument("6D Map HPC: ready_rate must be positive");
   }
 
   int m_p = declare_parameter("m_p", 4);
@@ -134,8 +150,8 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
   } else {
     leader_mocap_pose_sub_ = create_subscription<geometry_msgs::msg::PoseStamped>(leader_ns_ + "/mocap/pose", qos, [this](geometry_msgs::msg::PoseStamped::SharedPtr m) { leader_mocap_pose_ = m; leader_mocap_received_ = now(); leader_ok_ = true; });
     follower_mocap_pose_sub_ = create_subscription<geometry_msgs::msg::PoseStamped>(follower_ns_ + "/mocap/pose", qos, [this](geometry_msgs::msg::PoseStamped::SharedPtr m) { follower_mocap_pose_ = m; follower_mocap_received_ = now(); follower_ok_ = true; });
-    leader_mocap_twist_sub_ = create_subscription<geometry_msgs::msg::TwistStamped>(leader_ns_ + "/mocap/twist", qos, [this](geometry_msgs::msg::TwistStamped::SharedPtr m) { leader_mocap_twist_ = m; });
-    follower_mocap_twist_sub_ = create_subscription<geometry_msgs::msg::TwistStamped>(follower_ns_ + "/mocap/twist", qos, [this](geometry_msgs::msg::TwistStamped::SharedPtr m) { follower_mocap_twist_ = m; });
+    leader_mocap_twist_sub_ = create_subscription<geometry_msgs::msg::TwistStamped>(leader_ns_ + "/mocap/twist", qos, [this](geometry_msgs::msg::TwistStamped::SharedPtr m) { leader_mocap_twist_ = m; leader_mocap_twist_received_ = now(); });
+    follower_mocap_twist_sub_ = create_subscription<geometry_msgs::msg::TwistStamped>(follower_ns_ + "/mocap/twist", qos, [this](geometry_msgs::msg::TwistStamped::SharedPtr m) { follower_mocap_twist_ = m; follower_mocap_twist_received_ = now(); });
   }
 
   if (enable_leader_cmd_feedforward_) {
@@ -150,7 +166,38 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
 
   cmd_pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
 
+  if (wait_for_experiment_start_) {
+    const auto event_qos = rclcpp::QoS(1).reliable().transient_local();
+    follower_ready_pub_ = create_publisher<std_msgs::msg::String>(
+        experiment_ready_topic, event_qos);
+    experiment_start_sub_ = create_subscription<std_msgs::msg::String>(
+        experiment_start_topic, event_qos,
+        [this](std_msgs::msg::String::SharedPtr message) {
+          if (experiment_gate_.handle_start(message->data)) {
+            reset_for_experiment_start();
+            RCLCPP_INFO(get_logger(), "Experiment %s started.", trial_id_.c_str());
+          }
+        });
+    experiment_stop_sub_ = create_subscription<std_msgs::msg::String>(
+        experiment_stop_topic, event_qos,
+        [this](std_msgs::msg::String::SharedPtr message) {
+          if (experiment_gate_.handle_stop(message->data)) {
+            reset_for_experiment_start();
+            cmd_pub_->publish(geometry_msgs::msg::Twist{});
+          }
+        });
+    experiment_abort_sub_ = create_subscription<std_msgs::msg::String>(
+        experiment_abort_topic, event_qos,
+        [this](std_msgs::msg::String::SharedPtr message) {
+          if (experiment_gate_.handle_abort(message->data)) {
+            reset_for_experiment_start();
+            cmd_pub_->publish(geometry_msgs::msg::Twist{});
+          }
+        });
+  }
+
   last_diag_time_ = get_clock()->now();
+  last_ready_time_ = last_diag_time_;
   int ms = static_cast<int>(1000.0 / control_rate_);
   timer_ = create_wall_timer(std::chrono::milliseconds(ms),
                              [this]() { timer_cb(); });
@@ -285,25 +332,56 @@ Eigen::VectorXd FormationController6DMapHpcArtstein::predict_follower_state(
   return out;
 }
 
+void FormationController6DMapHpcArtstein::reset_for_experiment_start()
+{
+  controller_initialized_ = false;
+  follower_vcmd_map_hist_.clear();
+  follower_wcmd_hist_.clear();
+  last_vcmd_map_.setZero();
+  last_wcmd_ = 0.0;
+  processed_leader_cmd_sequence_ = leader_cmd_sequence_;
+  if (leader_cmd_feedforward_) {
+    leader_cmd_feedforward_->reset();
+  }
+}
+
+void FormationController6DMapHpcArtstein::publish_ready_if_fresh(
+    const rclcpp::Time& current_time)
+{
+  if (!follower_ready_pub_) {
+    return;
+  }
+  const double period = 1.0 / ready_rate_;
+  if ((current_time - last_ready_time_).seconds() < period) {
+    return;
+  }
+  std_msgs::msg::String message;
+  message.data = trial_id_;
+  follower_ready_pub_->publish(message);
+  last_ready_time_ = current_time;
+}
+
 void FormationController6DMapHpcArtstein::timer_cb()
 {
   if (!leader_ok_ || !follower_ok_) {
     return;
   }
 
+  const auto current_time = now();
   State6D leader, follower;
   if (state_source_ == "ekf_tf") {
     if (!odom_to_state(leader_ns_, leader_odom_, leader) ||
         !odom_to_state(follower_ns_, follower_odom_, follower)) return;
   } else {
-    const auto t = now();
     if (!leader_mocap_pose_ || !leader_mocap_twist_ || !follower_mocap_pose_ || !follower_mocap_twist_ ||
-        (t - leader_mocap_received_).seconds() > mocap_state_timeout_ ||
-        (t - follower_mocap_received_).seconds() > mocap_state_timeout_) {
-      controller_initialized_ = false;
-      follower_vcmd_map_hist_.clear();
-      follower_wcmd_hist_.clear();
-      cmd_pub_->publish(geometry_msgs::msg::Twist{});
+        (current_time - leader_mocap_received_).seconds() > mocap_state_timeout_ ||
+        (current_time - follower_mocap_received_).seconds() > mocap_state_timeout_ ||
+        (current_time - leader_mocap_twist_received_).seconds() > mocap_state_timeout_ ||
+        (current_time - follower_mocap_twist_received_).seconds() > mocap_state_timeout_) {
+      reset_for_experiment_start();
+      if (experiment_gate_.running()) {
+        cmd_pub_->publish(geometry_msgs::msg::Twist{});
+      }
       return;
     }
     auto fill = [this](const auto& pose, const auto& twist, State6D& state) {
@@ -315,6 +393,10 @@ void FormationController6DMapHpcArtstein::timer_cb()
     };
     fill(leader_mocap_pose_, leader_mocap_twist_, leader);
     fill(follower_mocap_pose_, follower_mocap_twist_, follower);
+  }
+  if (!experiment_gate_.running()) {
+    publish_ready_if_fresh(current_time);
+    return;
   }
   const bool target_switched = ctrl_->select_target(leader.x, follower.x);
   const double prediction_horizon =

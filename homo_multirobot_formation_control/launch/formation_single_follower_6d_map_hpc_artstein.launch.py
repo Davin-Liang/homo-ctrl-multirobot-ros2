@@ -39,6 +39,13 @@ def generate_launch_description():
     use_sim_time = LaunchConfiguration("use_sim_time")
     state_source = LaunchConfiguration("state_source")
     mocap_state_timeout = LaunchConfiguration("mocap_state_timeout")
+    wait_for_experiment_start = LaunchConfiguration("wait_for_experiment_start")
+    trial_id = LaunchConfiguration("trial_id")
+    experiment_start_topic = LaunchConfiguration("experiment_start_topic")
+    experiment_stop_topic = LaunchConfiguration("experiment_stop_topic")
+    experiment_abort_topic = LaunchConfiguration("experiment_abort_topic")
+    experiment_ready_topic = LaunchConfiguration("experiment_ready_topic")
+    ready_rate = LaunchConfiguration("ready_rate")
 
     m_p = LaunchConfiguration("m_p")
     radius = LaunchConfiguration("radius")
@@ -96,6 +103,13 @@ def generate_launch_description():
                 "use_sim_time": use_sim_time,
                 "state_source": state_source,
                 "mocap_state_timeout": mocap_state_timeout,
+                "wait_for_experiment_start": wait_for_experiment_start,
+                "trial_id": trial_id,
+                "experiment_start_topic": experiment_start_topic,
+                "experiment_stop_topic": experiment_stop_topic,
+                "experiment_abort_topic": experiment_abort_topic,
+                "experiment_ready_topic": experiment_ready_topic,
+                "ready_rate": ready_rate,
                 "m_p": m_p,
                 "radius": radius,
                 "tol": tol,
@@ -155,6 +169,13 @@ def generate_launch_description():
             DeclareLaunchArgument("use_sim_time", default_value="true"),
             DeclareLaunchArgument("state_source", default_value="ekf_tf"),
             DeclareLaunchArgument("mocap_state_timeout", default_value="0.10"),
+            DeclareLaunchArgument("wait_for_experiment_start", default_value="false"),
+            DeclareLaunchArgument("trial_id", default_value="trial_01"),
+            DeclareLaunchArgument("experiment_start_topic", default_value="/experiment/start"),
+            DeclareLaunchArgument("experiment_stop_topic", default_value="/experiment/stop"),
+            DeclareLaunchArgument("experiment_abort_topic", default_value="/experiment/abort"),
+            DeclareLaunchArgument("experiment_ready_topic", default_value="/experiment/follower_ready"),
+            DeclareLaunchArgument("ready_rate", default_value="2.0"),
             DeclareLaunchArgument("m_p", default_value="4"),
             DeclareLaunchArgument("radius", default_value="2.0"),
             DeclareLaunchArgument("tol", default_value="0.1"),

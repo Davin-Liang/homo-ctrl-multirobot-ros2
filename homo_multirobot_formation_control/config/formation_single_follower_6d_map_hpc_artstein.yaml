@@ -10,6 +10,14 @@
     state_source: "ekf_tf"
     # 动捕 pose/twist 状态超时急停时间（s）。
     mocap_state_timeout: 0.10
+    # 自动实验模式：true 时等待统一 start 事件，等待期间不发布 cmd_vel。
+    wait_for_experiment_start: false
+    trial_id: "trial_01"
+    experiment_start_topic: "/experiment/start"
+    experiment_stop_topic: "/experiment/stop"
+    experiment_abort_topic: "/experiment/abort"
+    experiment_ready_topic: "/experiment/follower_ready"
+    ready_rate: 2.0
     # map 坐标系固定离散多边形的候选顶点数。
     m_p: 4
     # Leader 到 Follower 的离散编队半径（m）。

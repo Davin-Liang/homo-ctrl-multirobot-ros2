@@ -29,5 +29,13 @@ int main()
   disabled.ingest(Eigen::Vector2d::Zero(), 1.0);
   disabled.ingest(Eigen::Vector2d(0.1, 0.0), 1.05);
   assert(disabled.consume(1.05, 0.15).isZero(1e-12));
+
+  formation_control::LeaderCommandDeltaFeedforward resettable(true, 0.1, 1.0);
+  resettable.ingest(Eigen::Vector2d::Zero(), 1.0);
+  resettable.ingest(Eigen::Vector2d(0.2, 0.0), 1.1);
+  resettable.reset();
+  assert(resettable.consume(1.1, 0.15).isZero(1e-12));
+  resettable.ingest(Eigen::Vector2d(0.3, 0.0), 2.0);
+  assert(resettable.consume(2.0, 0.15).isZero(1e-12));
   return 0;
 }
