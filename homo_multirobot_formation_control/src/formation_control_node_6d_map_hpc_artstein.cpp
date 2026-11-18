@@ -78,6 +78,10 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
       declare_parameter("enable_artstein_compensation", true);
   enable_forward_prediction_ =
       declare_parameter("enable_forward_prediction", true);
+  // 只控制 Leader 参考位姿的外推；false 时直接用当前实测 Leader 位姿作为
+  // Follower 参考，Follower 自身的 Artstein 补偿与前向预测保持不变。
+  leader_prediction_enabled_ =
+      declare_parameter("enable_leader_prediction", true);
   const double configured_forward_prediction_horizon =
       declare_parameter("forward_prediction_horizon", 0.0);
   forward_prediction_horizon_ = configured_forward_prediction_horizon > 0.0
@@ -110,6 +114,14 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
   if (hpc_c_min <= 0.0 || hpc_c_min > 1.0) {
     throw std::invalid_argument("6D Artstein Disc: hpc_c_min must be in (0, 1]");
   }
+
+  RCLCPP_INFO(get_logger(),
+      "Prediction: leader_prediction=%d artstein=%d forward=%d "
+      "forward_horizon=%.3fs Td=%.3fs",
+      leader_prediction_enabled_ ? 1 : 0,
+      enable_artstein_compensation_ ? 1 : 0,
+      enable_forward_prediction_ ? 1 : 0,
+      forward_prediction_horizon_, Td_);
 
   double dt = 1.0 / control_rate_;
   build_predictors(tau_v_, tau_w_, Td_, dt);
@@ -399,9 +411,10 @@ void FormationController6DMapHpcArtstein::timer_cb()
     return;
   }
   const bool target_switched = ctrl_->select_target(leader.x, follower.x);
-  const double prediction_horizon =
-      (enable_artstein_compensation_ ? Td_ : 0.0) +
-      (enable_forward_prediction_ ? forward_prediction_horizon_ : 0.0);
+  const double prediction_horizon = leader_prediction_enabled_
+      ? (enable_artstein_compensation_ ? Td_ : 0.0) +
+            (enable_forward_prediction_ ? forward_prediction_horizon_ : 0.0)
+      : 0.0;
 
   if (enable_leader_cmd_feedforward_ && leader_cmd_ &&
       leader_cmd_sequence_ != processed_leader_cmd_sequence_) {

@@ -66,6 +66,7 @@ def generate_launch_description():
     enable_artstein_compensation = LaunchConfiguration("enable_artstein_compensation")
     forward_prediction_horizon = LaunchConfiguration("forward_prediction_horizon")
     enable_forward_prediction = LaunchConfiguration("enable_forward_prediction")
+    enable_leader_prediction = LaunchConfiguration("enable_leader_prediction")
 
     wheel_radius = LaunchConfiguration("wheel_radius")
     base_radius = LaunchConfiguration("base_radius")
@@ -128,6 +129,7 @@ def generate_launch_description():
                 "enable_artstein_compensation": enable_artstein_compensation,
                 "forward_prediction_horizon": forward_prediction_horizon,
                 "enable_forward_prediction": enable_forward_prediction,
+                "enable_leader_prediction": enable_leader_prediction,
                 "wheel_radius": wheel_radius,
                 "base_radius": base_radius,
                 "wheel_max_omega": wheel_max_omega,
@@ -194,6 +196,7 @@ def generate_launch_description():
             DeclareLaunchArgument("enable_artstein_compensation", default_value="true"),
             DeclareLaunchArgument("forward_prediction_horizon", default_value="0.0"),
             DeclareLaunchArgument("enable_forward_prediction", default_value="true"),
+            DeclareLaunchArgument("enable_leader_prediction", default_value="true"),
             DeclareLaunchArgument("wheel_radius", default_value="0.03"),
             DeclareLaunchArgument("base_radius", default_value="0.11"),
             DeclareLaunchArgument("wheel_max_omega", default_value="20.0"),

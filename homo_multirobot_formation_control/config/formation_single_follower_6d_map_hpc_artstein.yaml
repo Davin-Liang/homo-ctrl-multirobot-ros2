@@ -54,6 +54,9 @@
     forward_prediction_horizon: 0.3
     # 是否启用 tau/tau_yaw 前向预测；false 时仍保留 Artstein Td 延迟补偿。
     enable_forward_prediction: true
+    # 是否外推 Leader 参考位姿；false 时直接用当前实测 Leader 位姿作为
+    # Follower 参考，Follower 自身的 Artstein 补偿与前向预测不受影响。
+    enable_leader_prediction: true
     # 全向轮滚动半径（m）。
     wheel_radius: 0.03
     # 机器人中心到车轮距离（m）。

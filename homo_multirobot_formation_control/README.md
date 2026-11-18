@@ -174,6 +174,11 @@ ros2 launch homo_multirobot_formation_control formation_single_follower_6d_map_h
 `enable_artstein_compensation` 默认开启；设为 `false` 时，Follower 不再执行 Artstein
 命令历史积分或 `Td` 外推，Leader 也不再外推 `Td`。`enable_forward_prediction` 与其
 独立：开启时仍从当前状态执行 `tau/tau_yaw` 前向预测，关闭时不执行该预测。
+`enable_leader_prediction` 只控制 Leader 参考位姿的外推，默认开启；设为 `false` 时
+Leader 直接使用当前实测位姿作为 Follower 参考，不再沿速度方向外推，而 Follower
+自身的 Artstein 补偿与前向预测（由上面两个开关控制）保持不变。该开关适合做 A/B
+对比，判断「Follower 轨迹外扩」是否由 Leader 外推造成。启动日志会打印实际生效状态：
+`Prediction: leader_prediction=1 artstein=1 forward=1 ...`。
 
 ```bash
 ros2 launch homo_multirobot_formation_control formation_single_follower_6d_map_hpc_artstein.launch.py
@@ -187,7 +192,8 @@ ros2 launch homo_multirobot_formation_control formation_single_follower_6d_map_h
 | `state_source` / `mocap_state_timeout` | `ekf_tf` / 0.10 | 状态来源与动捕状态超时急停阈值（s） |
 | `radius` / `m_p` / `tol` | 1.0 / 4 / 0.2 | 固定 map 系编队半径、候选点数与切换收益阈值 |
 | `tau` / `tau_yaw` / `Td` | 0.43 / 0.43 / 0.35 | 平移/偏航预测时间常数与纯输入延迟（s） |
-| `enable_artstein_compensation` / `enable_forward_prediction` | `false` / `false` | Artstein 延迟补偿与前向预测开关 |
+| `enable_artstein_compensation` / `enable_forward_prediction` | `true` / `true` | Artstein 延迟补偿与前向预测开关 |
+| `enable_leader_prediction` | `true` | 是否外推 Leader 参考位姿（不影响 Follower 补偿） |
 | `forward_prediction_horizon` | 0.3 | 额外前向预测时域（s） |
 | `initial_min_lambda` / `switch_min_lambda` | 2.0 / 4.0 | 初始与切换后 LPC 极点下界 |
 | `max_linear_vel` / `max_angular_vel` | 0.45 / 0.8 | 线速度与角速度上限 |

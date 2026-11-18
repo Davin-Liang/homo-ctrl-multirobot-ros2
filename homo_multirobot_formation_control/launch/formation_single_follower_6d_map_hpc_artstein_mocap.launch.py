@@ -28,9 +28,13 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "forward_prediction_horizon",
             default_value=_launch_default(defaults["forward_prediction_horizon"])),
+        DeclareLaunchArgument(
+            "enable_leader_prediction",
+            default_value=_launch_default(defaults["enable_leader_prediction"])),
         IncludeLaunchDescription(source, launch_arguments={
             "state_source": "mocap", "use_sim_time": "false", "use_motor_delay": "false",
             "forward_prediction_horizon": LaunchConfiguration(
                 "forward_prediction_horizon"),
+            "enable_leader_prediction": LaunchConfiguration("enable_leader_prediction"),
         }.items()),
     ])
