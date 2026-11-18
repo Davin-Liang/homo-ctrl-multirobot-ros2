@@ -1,0 +1,49 @@
+digraph trial_fsm {
+  graph [rankdir=TB, fontname="Droid Sans Fallback", fontsize=18, nodesep=0.42,
+         ranksep=0.40, bgcolor="white", pad=0.25, newrank=true];
+  node  [shape=box, style="rounded,filled", fontname="Droid Sans Fallback",
+         fontsize=13, fillcolor="#EAF3FB", color="#3579B5", penwidth=1.5,
+         margin="0.16,0.08"];
+  edge  [fontname="Droid Sans Fallback", fontsize=11, color="#555555",
+         arrowsize=0.75, penwidth=1.2];
+
+  start [shape=circle, label="", width=0.20, style=filled,
+         fillcolor="#333333", color="#333333"];
+
+  wait_state [label="WAIT_STATE\n等两车 mocap pose+twist 新鲜\n状态超时 0.15 s"];
+  pos_leader [label="POSITION_LEADER\nLeader 归位（P 控制 + 限速限幅）\n归位超时 60 s"];
+  pos_follower [label="POSITION_FOLLOWER\nFollower 归位（P 控制 + 限速限幅）\n归位超时 60 s"];
+  settle [label="SETTLE\n两车零速度\n同时稳定 1.0 s"];
+  wait_ready [label="WAIT_READY\n发布 /experiment/context\n等已启用组件 READY\nREADY 超时 1.0 s"];
+  running [label="RUNNING\n发布 /experiment/start\n协调器不再发命令\nduration 30 s 到点发 stop"];
+  wait_done [label="WAIT_RECORDING_DONE\n等 /experiment/recording_done\ndone 超时 30 s"];
+
+  finished [label="FINISHED\nexit 0", shape=doubleoctagon, fillcolor="#D8F0DC",
+            color="#2E7D32", fontcolor="#1B5E20"];
+  abort [label="ABORT\nexit 1", shape=doubleoctagon, fillcolor="#FBE0E0",
+         color="#B3261E", fontcolor="#8C1D18"];
+
+  note [shape=note, fillcolor="#FFF8E1", color="#C9A227", fontsize=11,
+        label="任意相位都可能转入 ABORT：两车状态超时（0.15 s）/ 两车中心距 < 0.40 m\n\
+FINISHED / ABORT 后：协调器连续 3 个 tick 后 rclpy.shutdown；\n\
+launch 由 OnProcessExit 关闭其余节点；finally 再补发 3 次零速度"];
+
+  start -> wait_state;
+  wait_state -> pos_leader [label=" 状态新鲜"];
+  pos_leader -> pos_follower [label=" Leader 稳定 1.0 s"];
+  pos_follower -> settle [label=" Follower 稳定 1.0 s"];
+  settle -> wait_ready [label=" 两车稳定 1.0 s"];
+  wait_ready -> running [label=" READY 新鲜 + 交接 0.1 s"];
+  wait_ready -> finished [label=" 三开关全关（只验归位）", style=dashed, color="#2E7D32"];
+  running -> wait_done [label=" duration 到 & 录制开", style=dashed];
+  running -> finished [label=" duration 到 & 录制关", style=dashed, color="#2E7D32"];
+  wait_done -> finished [label=" 收到 recording_done"];
+
+  pos_leader -> abort [label=" 归位超时", color="#B3261E", fontcolor="#B3261E"];
+  pos_follower -> abort [label=" 归位超时", color="#B3261E", fontcolor="#B3261E"];
+  wait_ready -> abort [label=" READY 超时", color="#B3261E", fontcolor="#B3261E"];
+  wait_done -> abort [label=" done 超时", color="#B3261E", fontcolor="#B3261E"];
+
+  {rank=same; wait_done; abort;}
+  {rank=same; finished; note;}
+}
