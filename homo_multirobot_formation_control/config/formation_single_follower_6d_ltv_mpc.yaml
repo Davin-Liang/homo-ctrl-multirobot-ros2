@@ -1,0 +1,83 @@
+/**:
+  ros__parameters:
+    # Leader 与 Follower 的 ROS 命名空间。
+    leader_ns: "/robot1"
+    follower_ns: "/robot2"
+    # Gazebo 使用仿真时钟；动捕实物通常设为 false。
+    use_sim_time: true
+    # 状态来源：ekf_tf（EKF + TF 转 map）或 mocap（直接订阅动捕 pose/twist）。
+    state_source: "ekf_tf"
+    # 动捕状态超时后发布零速度并重置控制器的阈值（s）。
+    mocap_state_timeout: 0.10
+    # 自动实验模式：true 时等待统一 start 事件，等待期间不发布 cmd_vel。
+    wait_for_experiment_start: false
+    trial_id: "trial_01"
+    experiment_start_topic: "/experiment/start"
+    experiment_stop_topic: "/experiment/stop"
+    experiment_abort_topic: "/experiment/abort"
+    experiment_ready_topic: "/experiment/follower_ready"
+    ready_rate: 2.0
+
+    # map 系固定离散多边形编队点数量、半径（m）与目标切换迟滞（m）。
+    m_p: 4
+    radius: 1.0
+    tol: 0.1
+
+    # MPC 控制周期频率（Hz）和预测步数。
+    control_rate: 20.0
+    horizon: 20
+    # Follower 输入纯时延（s）；20 Hz 下 0.35 s 对应精确 7 步队列。
+    Td: 0.35
+    # body 系平移与偏航通道的一阶执行器时间常数（s）。
+    tau: 0.43
+    tau_yaw: 0.43
+
+    # 阶段代价 Q：位置、偏航、body 平移速度、角速度误差权重。
+    # 归一化结论：位置权重压低、yaw 权重抬高（见 ltv_mpc_sim/RESULTS.md）。
+    q_pos: 4.0
+    q_yaw: 80.0
+    q_vel: 2.0
+    q_omega: 10.0
+    # 终端代价 Qf。
+    qf_pos: 20.0
+    qf_yaw: 400.0
+    qf_vel: 8.0
+    qf_omega: 40.0
+    # 命令幅值 R 与相邻命令变化率（slew）代价权重。
+    r_linear: 0.1
+    r_omega: 0.1
+    r_slew_linear: 0.2
+    r_slew_omega: 0.2
+
+    # body 命令幅值硬约束（同时作为 QP command_abs 与发布端外限幅）。
+    max_linear_vel: 0.45
+    max_angular_vel: 0.8
+    # 非零命令最小速度（m/s）；0 表示关闭。
+    min_cmd_vel: 0.07
+    # 是否启用相邻样本命令变化率硬约束（对应 ltv_mpc_sim enforce_command_rate）。
+    enforce_command_slew: false
+    # 相邻样本允许的 body 命令增量（每采样一步，非每秒速率）。
+    slew_linear: 2.0
+    slew_omega: 1.6
+
+    # OSQP 绝对/相对收敛容差与单次最大迭代数。
+    osqp_eps_abs: 1.0e-5
+    osqp_eps_rel: 1.0e-5
+    osqp_max_iter: 4000
+
+    # 三轮全向底盘几何及单轮最大角速度（rad/s）。
+    wheel_radius: 0.03
+    base_radius: 0.11
+    wheel_max_omega: 20.0
+    # 发布端 KinematicConstraint 的线/角加速度限制。
+    max_linear_accel: 0.6
+    max_angular_accel: 1.0
+
+    # 是否启动 Gazebo 电机延迟节点；启用时控制器发布 cmd_vel_raw。
+    use_motor_delay: true
+    # 延迟节点一阶滞后时间常数与纯传输时延（s），应与 tau/Td 保持一致。
+    motor_tau: 0.43
+    transport_delay: 0.35
+    # 延迟节点的线/角加速度限制。
+    delay_max_accel: 0.6
+    delay_max_angular_accel: 1.0
