@@ -17,6 +17,7 @@
 | **6D Map HPC（无补偿）** | `formation_single_follower_6d_map_hpc.launch.py` | `formation_control_node_6d_map_hpc` | map 系固定偏移 + 当前测量 6D 状态 | 单一固定 `offset_map` | 初始化时计算 6D `k_lin`，无延迟补偿或前向预测 |
 | **6D Map HPC Artstein** | `formation_single_follower_6d_map_hpc_artstein.launch.py` | `formation_control_node_6d_map_hpc_artstein` | map 系固定偏移 + 平移/yaw Artstein 预测 | 单一固定 `offset_map` | 初始化时计算 6D `k_lin`，并以 `lpc2hpc_nd` 同步构建 HPC |
 | **6D Delay-Aware MPC** | `formation_single_follower_6d_delay_mpc.launch.py` | `formation_control_node_6d_delay_mpc` | map 系 6D 一阶滞后 + 7 步输入延迟预测 | map 系离散多边形 + `tol` 切换 | OSQP 约束 QP，map→body 后轮速缩放 |
+| **6D LTV-MPC（body 系航向耦合）** | `formation_single_follower_6d_ltv_mpc.launch.py` | `formation_control_node_6d_ltv_mpc` | body 系 6D 非线性（含 R(θ)J·v 航向耦合）+ 7 步输入延迟 | map 系离散多边形 + `tol` 切换 | OSQP 凝聚时变 QP（复步 Jacobian + 常速度 Leader 外推），body 命令 + 轮速缩放 |
 | **6D Artstein Disc + HOCBF**     | `formation_single_follower_6d_artstein_disc_hocbf.launch.py` | `formation_control_node_6d_artstein_disc_hocbf` | 同 6D Artstein Disc；预测 map 平移状态进入多圆柱 HOCBF-QP          | 离散多边形 + 局部切向通行偏置 | 保留 Artstein yaw 输出             |
 
 4D、4D Artstein、4D Artstein-LQR、6D、6D+OA、6D Disc 与 6D Artstein Disc 的版本说明、算法和启动示例见
@@ -125,6 +126,60 @@ MPC_DIAG status=... solve=...ms target=... scale=... cmd=(...)
 
 其中 `status` 为 OSQP 状态，`solve` 为单次求解耗时，`target` 为当前离散编队点，
 `scale<1` 表示三轮轮速保护进行了等比例缩放。
+
+### 启动（6D LTV-MPC，body 系航向耦合）
+
+该节点复现 `ltv_mpc_sim` 的 `BodyLtvMpc`：body 系 6D 状态
+`[px,py,yaw,vx_body,vy_body,omega]`，非线性离散模型显式包含航向耦合项
+`R(θ)J·v`，输入时延经 7 步命令队列增广为 27 维，每个 horizon 步用复步微分求离散
+Jacobian 并凝聚成时变 QP，交给 OSQP 求解。Leader 参考域由实测状态做常速度外推。
+Follower 命令先发布至 `cmd_vel_raw`，再由 `sim_motor_delay.py` 注入一阶执行器
+滞后与纯传输延迟后转发到 `cmd_vel`。
+
+```bash
+# 前提：已启动双机 Gazebo + EKF 定位链路
+ros2 launch homo_multirobot_localization sim_rf2o_ekf_two_robots.launch.py
+
+# 启动 LTV-MPC 与 Follower 延迟节点
+ros2 launch homo_multirobot_formation_control \
+  formation_single_follower_6d_ltv_mpc.launch.py \
+  leader_ns:=/robot1 follower_ns:=/robot2 \
+  use_motor_delay:=true Td:=0.35 transport_delay:=0.35
+```
+
+默认值位于 `config/formation_single_follower_6d_ltv_mpc.yaml`，支持以 `参数名:=值`
+覆盖。控制器每秒输出：
+
+```text
+LTV_DIAG solve=...ms iter=... cmd=(...) scale=... target=... viol=...
+```
+
+其中 `solve` 为单次求解总耗时（含名义滚动、Jacobian、凝聚与 OSQP），`iter` 为
+OSQP 迭代次数，`scale<1` 表示三轮轮速保护进行了等比例缩放，`viol` 为 QP 硬约束
+最大违反量。
+
+| 常用命令行参数 | 默认值 | 作用 |
+| --- | ---: | --- |
+| `leader_ns` / `follower_ns` | `/robot1` / `/robot2` | Leader 与 Follower 命名空间 |
+| `state_source` / `mocap_state_timeout` | `ekf_tf` / 0.10 | 状态来源与动捕状态超时急停阈值（s） |
+| `radius` / `m_p` / `tol` | 1.0 / 4 / 0.1 | map 系编队半径、候选点数与切换迟滞 |
+| `control_rate` / `horizon` | 20.0 / 20 | 控制频率（Hz）与 MPC 预测步数 |
+| `tau` / `tau_yaw` / `Td` | 0.43 / 0.43 / 0.35 | body 系平移/偏航时间常数与纯输入延迟（s） |
+| `q_pos` / `q_yaw` / `q_vel` / `q_omega` | 4.0 / 80.0 / 2.0 / 10.0 | 位置/偏航/body 速度/角速度阶段代价权重 |
+| `qf_pos` / `qf_yaw` / `qf_vel` / `qf_omega` | 20.0 / 400.0 / 8.0 / 40.0 | 终端代价权重 |
+| `r_linear` / `r_omega` | 0.1 / 0.1 | body 命令幅值代价权重 |
+| `r_slew_linear` / `r_slew_omega` | 0.2 / 0.2 | body 命令相邻步变化量代价权重 |
+| `max_linear_vel` / `max_angular_vel` | 0.45 / 0.8 | body 命令幅值硬约束（QP + 发布端外限幅） |
+| `enforce_command_slew` | `false` | 是否把相邻命令变化量从软代价升级为硬约束 |
+| `slew_linear` / `slew_omega` | 2.0 / 1.6 | 每采样步 body 命令最大增量（仅硬约束开启时生效） |
+| `osqp_eps_abs` / `osqp_eps_rel` / `osqp_max_iter` | 1e-5 / 1e-5 / 4000 | OSQP 收敛容差与最大迭代数 |
+| `wheel_radius` / `base_radius` / `wheel_max_omega` | 0.03 / 0.11 / 20.0 | 全向轮几何与单轮最大角速度（rad/s） |
+| `max_linear_accel` / `max_angular_accel` | 0.6 / 1.0 | 发布端线/角加速度约束 |
+| `use_motor_delay` | `true` | 是否启动仿真电机延迟节点 |
+| `motor_tau` / `transport_delay` / `delay_max_accel` | 0.43 / 0.35 / 0.6 | 延迟节点一阶滞后、传输延迟（s）与线加速度上限 |
+
+> 注意：`tau`/`tau_yaw`/`Td` 是控制器内部模型假设，应与 `motor_tau`/
+> `transport_delay`（仿真或实物执行器）保持一致，否则存在模型失配。
 
 ### 启动（6D Map HPC，无补偿基线）
 
