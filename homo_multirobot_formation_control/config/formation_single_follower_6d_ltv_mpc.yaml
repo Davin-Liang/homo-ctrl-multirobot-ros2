@@ -28,6 +28,9 @@
     horizon: 20
     # Follower 输入纯时延（s）；20 Hz 下 0.35 s 对应精确 7 步队列。
     Td: 0.35
+    # 是否在 MPC 模型中考虑输入时延（仅 Td 纯传输延迟，不含 tau 速度滞后）。
+    # false 时 delay_steps=0 且参考前馈不再提前 Td 秒。
+    enable_input_delay: true
     # body 系平移与偏航通道的一阶执行器时间常数（s）。
     tau: 0.43
     tau_yaw: 0.43

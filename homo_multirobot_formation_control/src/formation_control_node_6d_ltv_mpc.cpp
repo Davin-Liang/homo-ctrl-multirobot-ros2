@@ -46,6 +46,8 @@ FormationController6DLtvMpc::FormationController6DLtvMpc()
   Td_ = declare_parameter("Td", 0.35);
   tau_ = declare_parameter("tau", 0.43);
   tau_yaw_ = declare_parameter("tau_yaw", 0.43);
+  // 是否在 MPC 模型中考虑输入时延；false 时 delay_steps=0 且前馈无 Td 前瞻。
+  enable_input_delay_ = declare_parameter("enable_input_delay", true);
 
   const double q_pos = declare_parameter("q_pos", 4.0);
   const double q_yaw = declare_parameter("q_yaw", 80.0);
@@ -86,7 +88,8 @@ FormationController6DLtvMpc::FormationController6DLtvMpc()
   dt_ = 1.0 / control_rate_;
   mpc_cfg_.dt = dt_;
   mpc_cfg_.tau = Eigen::Vector3d(tau_, tau_, tau_yaw_);
-  mpc_cfg_.delay_steps = static_cast<int>(std::llround(Td_ / dt_));
+  mpc_cfg_.delay_steps =
+      enable_input_delay_ ? static_cast<int>(std::llround(Td_ / dt_)) : 0;
   mpc_cfg_.horizon = horizon_;
   mpc_cfg_.q << q_pos, q_pos, q_yaw, q_vel, q_vel, q_omega;
   mpc_cfg_.q_terminal << qf_pos, qf_pos, qf_yaw, qf_vel, qf_vel, qf_omega;
@@ -181,8 +184,8 @@ FormationController6DLtvMpc::FormationController6DLtvMpc()
   timer_ = create_wall_timer(std::chrono::milliseconds(ms), [this]() { timer_cb(); });
 
   RCLCPP_INFO(get_logger(),
-              "6D LTV-MPC node started (Td=%.3fs tau=%.3fs tau_yaw=%.3fs N=%d).", Td_, tau_,
-              tau_yaw_, horizon_);
+              "6D LTV-MPC node started (Td=%.3fs tau=%.3fs tau_yaw=%.3fs N=%d delay_steps=%d).",
+              Td_, tau_, tau_yaw_, horizon_, mpc_cfg_.delay_steps);
   RCLCPP_INFO(get_logger(), "  Leader: %s, Follower: %s", leader_ns_.c_str(), follower_ns_.c_str());
 }
 
@@ -230,8 +233,10 @@ void FormationController6DLtvMpc::build_reference(const State6D& leader,
     const Eigen::Vector2d v_body = map_to_body(yaw_k, v_map);
     ref.states.row(k) << pos(0), pos(1), yaw_k, v_body(0), v_body(1), omega;
   }
+  // 前馈前瞻：仅在模型考虑输入时延时提前 Td 秒抵消延迟；关闭时无前瞻。
+  const double feedforward_lead = enable_input_delay_ ? Td_ : 0.0;
   for (int k = 0; k < horizon_; ++k) {
-    const double t = k * dt_ + Td_;
+    const double t = k * dt_ + feedforward_lead;
     const double yaw_k = leader.x(2) + omega * t;
     const Eigen::Vector2d v_body = map_to_body(yaw_k, v_map);
     ref.body_commands.row(k) << v_body(0), v_body(1), omega;

@@ -66,6 +66,8 @@ class FormationController6DLtvMpc : public rclcpp::Node {
   double Td_ = 0.35;
   double tau_ = 0.43;
   double tau_yaw_ = 0.43;
+  // 是否在 MPC 模型中考虑输入时延（仅 Td，不含 tau 速度滞后）。
+  bool enable_input_delay_ = true;
 
   // 编队与约束。
   double max_linear_vel_ = 0.45;

@@ -165,6 +165,7 @@ OSQP 迭代次数，`scale<1` 表示三轮轮速保护进行了等比例缩放�
 | `radius` / `m_p` / `tol` | 1.0 / 4 / 0.1 | map 系编队半径、候选点数与切换迟滞 |
 | `control_rate` / `horizon` | 20.0 / 20 | 控制频率（Hz）与 MPC 预测步数 |
 | `tau` / `tau_yaw` / `Td` | 0.43 / 0.43 / 0.35 | body 系平移/偏航时间常数与纯输入延迟（s） |
+| `enable_input_delay` | `true` | 是否在 MPC 模型中考虑输入时延（仅 `Td`）；`false` 时 `delay_steps=0` 且前馈无 `Td` 前瞻 |
 | `q_pos` / `q_yaw` / `q_vel` / `q_omega` | 4.0 / 80.0 / 2.0 / 10.0 | 位置/偏航/body 速度/角速度阶段代价权重 |
 | `qf_pos` / `qf_yaw` / `qf_vel` / `qf_omega` | 20.0 / 400.0 / 8.0 / 40.0 | 终端代价权重 |
 | `r_linear` / `r_omega` | 0.1 / 0.1 | body 命令幅值代价权重 |
