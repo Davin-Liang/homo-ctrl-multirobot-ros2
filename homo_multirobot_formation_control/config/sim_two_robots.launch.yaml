@@ -3,7 +3,7 @@ launch_defaults:
   use_ros2_control: false
   planar_publish_odom: true
   planar_publish_odom_tf: true
-  world_name: sim_room1.world
+  world_name: empty.world
   gui: true
   server: true
   verbose: false
