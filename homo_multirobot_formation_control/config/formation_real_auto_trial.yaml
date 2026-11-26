@@ -1,82 +1,106 @@
 experiment_trial_coordinator:
   ros__parameters:
-    # 安全锁：确认下方六个目标位姿正确后才能改为 true。
+    # ===== 实验标识 =====
+    # 安全锁：确认下方六个目标位姿正确后才可改为 true。
     targets_configured: false
-    # 本轮实验编号，仅写入同步事件和元数据，不进入输出目录名。
+    # 本轮实验编号，写入同步事件与元数据；不进入输出目录名。
     trial_id: "trial_01"
+
+    # ===== 机器人命名空间 =====
     # Leader 与 Follower 的 ROS 命名空间。
     leader_ns: "/robot1"
     follower_ns: "/robot2"
+
+    # ===== 状态源与时钟 =====
     # 状态源：mocap（动捕）/ ekf_tf（EKF+TF）/ sim_odom（Gazebo 原生 odom）。
-    # launch 参数 state_source 默认为 auto，即采用此处的值；命令行可覆盖。
+    # launch 参数 state_source 默认 auto，采用此处值；命令行可覆盖。
     state_source: "mocap"
     # sim_odom 模式订阅的 odom 话题（相对 <ns>）。
     odom_topic: "odom"
-    # Follower 控制算法：控制器可执行文件名。
-    # 默认 6D Map-HPC Artstein；可换 formation_control_node_6d_ltv_mpc 等。
-    follower_executable: "formation_control_node_6d_map_hpc_artstein"
-    # Follower 控制器参数 YAML（绝对路径）；留空则使用 launch 内置默认路径。
-    controller_config: ""
-    # 是否使用仿真时钟；true 仿真（sim_odom/仿真 ekf_tf），false 实车。
-    # launch 参数 use_sim_time 默认 auto，即采用此处的值；命令行可覆盖。
+    # 是否使用仿真时钟；true 仿真（sim_odom / 仿真 ekf_tf），false 实车。
     use_sim_time: false
-    # 录制输出子目录：auto 跟随 use_sim_time（true→sim，false→real）；也可写 sim / real。
+
+    # ===== Follower 控制算法 =====
+    # 控制器可执行文件名：默认 6D Map-HPC Artstein；
+    # 可换 formation_control_node_6d_ltv_mpc 等。
+    follower_executable: "formation_control_node_6d_map_hpc_artstein"
+    # 控制器参数 YAML（绝对路径）；留空则使用 launch 内置默认路径。
+    controller_config: ""
+
+    # ===== 录制 =====
+    # 输出子目录：auto 跟随 use_sim_time（true→sim，false→real）；也可写 sim / real。
     record_mode: "auto"
 
+    # ===== 电机延迟模拟（仿真用）=====
+    # 是否启动 sim_motor_delay；true 时 Follower 控制器输出 cmd_vel_raw，
+    # 经延迟节点（一阶滞后 + 纯传输延迟）转发到 cmd_vel。归位阶段延迟节点不发布。
+    use_motor_delay: false
+    # 一阶滞后时间常数（s）与纯传输延迟（s），应与控制器 tau/Td 一致。
+    motor_tau: 0.43
+    transport_delay: 0.35
+    # 延迟节点线/角加速度限幅（m/s²、rad/s²）。
+    delay_max_accel: 0.6
+    delay_max_angular_accel: 1.0
+
+    # ===== 分阶段开关 =====
     # 是否在归位完成后启动 Leader 圆轨迹；false 时 Leader 保持停止。
     enable_leader_trajectory: true
     # 是否在归位完成后启动 Follower 编队控制器；false 时 Follower 保持停止。
     enable_follower_control: true
     # 是否启动轨迹记录器；false 时不录制 CSV/图片。
-    # 三个 enable 参数全部为 false 时，只执行自动归位与稳定检查，然后停车退出。
+    # 三个 enable 全为 false 时，只做自动归位与稳定检查，然后停车退出。
     enable_recording: true
 
-    # Leader 在 map 坐标系下的目标初始位姿（m、m、rad）。
+    # ===== 归位目标位姿（map 系，m / m / rad）=====
+    # Leader 目标初始位姿。
     leader_start_x: 0.367
     leader_start_y: -0.112
     leader_start_yaw: 0.0
-    # Follower 在 map 坐标系下的目标初始位姿（m、m、rad）。
+    # Follower 目标初始位姿。
     follower_start_x: -2.441
     follower_start_y: -0.112
     follower_start_yaw: 0.0
 
-    # 自动归位控制循环频率（Hz）。
+    # ===== 归位控制 =====
+    # 控制循环频率（Hz）。
     rate: 20.0
-    # map 平面位置比例增益与航向比例增益。
+    # 位置 / 航向比例增益。
     kp_position: 0.8
     kp_yaw: 1.5
-    # 归位阶段最大线速度（m/s）与最大角速度（rad/s）。
+    # 最大线速度（m/s）/ 最大角速度（rad/s）。
     max_linear_vel: 0.12
     max_angular_vel: 0.25
-    # 归位阶段最大线加速度（m/s²）与最大角加速度（rad/s²）。
+    # 最大线加速度（m/s²）/ 最大角加速度（rad/s²）。
     max_linear_accel: 0.12
     max_angular_accel: 0.5
-    # 克服地面静摩擦的最小线速度（m/s）与最小角速度（rad/s）：误差仍超出
-    # 容差时命令不低于该值，避免近目标处速度太小导致底盘不动、归位超时。
-    # 需大于 kp*容差（线速度 0.8*0.02=0.016，角速度 1.5*0.04=0.06）才起作用。
+    # 最小线速度（m/s）/ 最小角速度（rad/s）：误差仍超出容差时命令不低于该值，
+    # 避免近目标处速度太小导致底盘不动、归位超时。需大于 kp*容差
+    #（线速度 0.8*0.02=0.016，角速度 1.5*0.04=0.06）才起作用。
     min_linear_vel: 0.06
     min_angular_vel: 0.10
 
-    # 判定到达目标的位置容差（m）与航向容差（rad）。
+    # ===== 判定阈值与安全 =====
+    # 到达目标的位置容差（m）/ 航向容差（rad）。
     position_tolerance: 0.02
     yaw_tolerance: 0.04
-    # 判定静止的线速度容差（m/s）与角速度容差（rad/s）。
+    # 判定静止的线速度容差（m/s）/ 角速度容差（rad/s）。
     speed_tolerance: 0.02
     yaw_rate_tolerance: 0.05
-    # 两车必须连续满足位姿和速度容差的时间（s）。
+    # 连续满足位姿与速度容差的保持时间（s）。
     stable_duration: 1.0
-    # 动捕状态最大允许年龄（s），超时立即停车并中止。
+    # 状态最大允许年龄（s），超时立即停车并中止。
     state_timeout: 0.15
-    # 每台车单独归位的最大允许时间（s）。
+    # 单台车归位最大允许时间（s）。
     positioning_timeout: 60.0
     # 两车允许的最小中心距离（m），低于该值立即停车并中止。
     minimum_separation: 0.40
 
-    # 协调节点停止发布 cmd_vel 到实验节点接管命令之间的间隔（s）。
+    # ===== 同步与时长 =====
+    # 协调节点停车到实验节点接管命令之间的间隔（s）。
     command_handoff_duration: 0.10
     # Leader/Follower/记录器 READY 心跳最大允许年龄（s）。
     ready_timeout: 1.0
-    # 归位后正式运行 Leader/Follower/记录器的时长（s）。
+    # 归位后正式运行时长（s）。
     duration: 45.0
     # stop 后等待记录器保存完成消息的最长时间（s）。
     recording_done_timeout: 30.0

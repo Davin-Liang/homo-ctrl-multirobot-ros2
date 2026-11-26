@@ -561,6 +561,22 @@ ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.p
 `formation_real_auto_trial.yaml` 的 `trial_id` 会同步下发给协调器/Leader/Follower/记录器，
 并**覆盖** `record_trajectory.yaml` 里的 `trial_id`；命令行 `trial_id:=...` 仍可覆盖。
 
+#### 电机延迟模拟（`use_motor_delay`）
+
+默认关闭。实验 YAML 打开后，Follower 控制器输出改到 `cmd_vel_raw`，由 `sim_motor_delay`
+节点模拟电机一阶滞后 + 纯传输延迟后再转发到 `cmd_vel`。延迟节点在 `/experiment/start`
+之前不发布，避免与协调器的归位指令抢 `cmd_vel`。
+
+```yaml
+use_motor_delay: true
+motor_tau: 0.43        # 一阶滞后时间常数（s），应与控制器 tau 一致
+transport_delay: 0.35  # 纯传输延迟（s），应与控制器 Td 一致
+delay_max_accel: 0.6
+delay_max_angular_accel: 1.0
+```
+
+打开后 metadata 的 `delay_parameters` 会记录这些值（`transport_delay` 等）。
+
 `follower_executable` 可选择 Follower 控制器（默认 `formation_control_node_6d_map_hpc_artstein`，
 可换成 `formation_control_node_6d_ltv_mpc`）；`controller_config` 指定对应的控制器参数 YAML。
 记录器的 `controller_node_name` 会自动跟随 `follower_executable`。

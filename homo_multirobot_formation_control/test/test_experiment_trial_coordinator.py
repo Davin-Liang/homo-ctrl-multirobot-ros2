@@ -98,6 +98,16 @@ def test_default_real_trial_config_is_locked_and_complete():
     assert set(vars(module.PositioningConfig())) <= set(parameters)
 
 
+def test_default_real_trial_config_has_motor_delay_keys():
+    path = Path(__file__).resolve().parents[1] / "config" / (
+        "formation_real_auto_trial.yaml")
+    parameters = yaml.safe_load(path.read_text(encoding="utf-8"))[
+        "experiment_trial_coordinator"]["ros__parameters"]
+    for key in ("use_motor_delay", "motor_tau", "transport_delay",
+                "delay_max_accel", "delay_max_angular_accel"):
+        assert key in parameters
+
+
 def _make_odometry():
     from nav_msgs.msg import Odometry
     message = Odometry()

@@ -22,6 +22,7 @@
 import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
+from std_msgs.msg import String
 from collections import deque
 
 
@@ -36,6 +37,9 @@ class SimMotorDelay(Node):
         self.declare_parameter('max_accel', 2.0)         # 加速度限幅 (m/s²)
         self.declare_parameter('max_angular_accel', 0.0) # 0 表示沿用线加速度限制
         self.declare_parameter('rate', 100.0)            # 内部控制频率 (Hz)
+        # 可选：等待该话题的首条消息后才开始发布（自动实验用 /experiment/start），
+        # 空字符串表示立即发布。
+        self.declare_parameter('start_topic', '')
 
         self.input_topic = self.get_parameter('input_topic').value
         self.output_topic = self.get_parameter('output_topic').value
@@ -44,6 +48,7 @@ class SimMotorDelay(Node):
         self.max_accel = self.get_parameter('max_accel').value
         self.max_angular_accel = self.get_parameter('max_angular_accel').value
         self.rate = self.get_parameter('rate').value
+        self.start_topic = self.get_parameter('start_topic').value
 
         if not self.output_topic:
             self.output_topic = 'cmd_vel_delayed'
@@ -52,6 +57,13 @@ class SimMotorDelay(Node):
         self.sub = self.create_subscription(
             Twist, self.input_topic, self.cb, 10)
         self.pub = self.create_publisher(Twist, self.output_topic, 10)
+
+        # 未配置 start_topic 时立即发布；配置后等首条 start 消息再输出，
+        # 避免归位阶段与协调器同时向 cmd_vel 发布。
+        self.started = not bool(self.start_topic)
+        if self.start_topic:
+            self.create_subscription(
+                String, self.start_topic, self.start_cb, 10)
 
         # 延迟缓冲: (target_time, twist_msg)
         self.delay_queue = deque()
@@ -77,11 +89,23 @@ class SimMotorDelay(Node):
         deliver_at = now + self.transport_delay
         self.delay_queue.append((deliver_at, msg))
 
+    def start_cb(self, msg):
+        if not self.started:
+            self.started = True
+            self.get_logger().info(
+                f'收到 {self.start_topic} 事件，开始输出 {self.output_topic}')
+
     def timer_cb(self):
         # 取出到期的延迟消息
         now = self.get_clock().now().nanoseconds / 1e9
         while self.delay_queue and self.delay_queue[0][0] <= now:
             _, self.latest_twist = self.delay_queue.popleft()
+
+        if not self.started:
+            self.vx_f = 0.0
+            self.vy_f = 0.0
+            self.omega_f = 0.0
+            return
 
         target_vx = self.latest_twist.linear.x
         target_vy = self.latest_twist.linear.y

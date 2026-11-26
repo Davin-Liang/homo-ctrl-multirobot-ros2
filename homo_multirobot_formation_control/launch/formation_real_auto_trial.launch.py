@@ -99,6 +99,12 @@ def _setup(context):
     follower_executable = _resolve_option(
         context, "follower_executable", experiment,
         "formation_control_node_6d_map_hpc_artstein")
+    use_motor_delay = bool(experiment.get("use_motor_delay", False))
+    motor_tau = float(experiment.get("motor_tau", 0.43))
+    transport_delay = float(experiment.get("transport_delay", 0.35))
+    delay_max_accel = float(experiment.get("delay_max_accel", 0.6))
+    delay_max_angular_accel = float(
+        experiment.get("delay_max_angular_accel", 1.0))
 
     coordinator = Node(
         package=PACKAGE,
@@ -143,6 +149,7 @@ def _setup(context):
         name=follower_executable,
         namespace=follower_ns,
         output="screen",
+        remappings=[("cmd_vel", "cmd_vel_raw")] if use_motor_delay else [],
         parameters=[controller_config, {
             "use_sim_time": use_sim_time,
             "state_source": state_source,
@@ -174,11 +181,32 @@ def _setup(context):
         }],
     )
 
+    delay = Node(
+        package=PACKAGE,
+        executable="sim_motor_delay.py",
+        name="sim_motor_delay",
+        namespace=follower_ns,
+        output="screen",
+        parameters=[{
+            "input_topic": "cmd_vel_raw",
+            "output_topic": "cmd_vel",
+            "motor_tau": motor_tau,
+            "transport_delay": transport_delay,
+            "max_accel": delay_max_accel,
+            "max_angular_accel": delay_max_angular_accel,
+            "rate": 100.0,
+            # 归位阶段不发布，收到 /experiment/start 后才接管 cmd_vel。
+            "start_topic": "/experiment/start",
+        }],
+    )
+
     enabled_nodes = [(coordinator, "coordinator")]
     if enable_leader:
         enabled_nodes.append((leader, "leader"))
     if enable_follower:
         enabled_nodes.append((follower, "follower"))
+    if enable_follower and use_motor_delay:
+        enabled_nodes.append((delay, "motor_delay"))
     if enable_recording:
         enabled_nodes.append((recorder, "recorder"))
 
