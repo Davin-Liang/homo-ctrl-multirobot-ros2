@@ -24,7 +24,7 @@ find_package(osqp REQUIRED)
 get_filename_component(OSQP_PREFIX "${osqp_DIR}/../../.." ABSOLUTE)
 
 option(BUILD_LEGACY_CONTROLLERS
-  "Build controllers other than formation_control_node_6d_map_hpc_artstein"
+  "Build controllers other than formation_control_node_6d_map_hpc_artstein and formation_control_node_6d_ltv_mpc"
   OFF)
 
 if(BUILD_LEGACY_CONTROLLERS)
@@ -98,6 +98,13 @@ ament_target_dependencies(formation_control_node_6d_map_hpc_artstein
 target_link_libraries(formation_control_node_6d_map_hpc_artstein Eigen3::Eigen)
 install(TARGETS formation_control_node_6d_map_hpc_artstein DESTINATION lib/${PROJECT_NAME})
 
+# body 系航向耦合 LTV-MPC（对应 ltv_mpc_sim 的 BodyLtvMpc）。
+add_executable(formation_control_node_6d_ltv_mpc src/main_6d_ltv_mpc.cpp src/formation_control_node_6d_ltv_mpc.cpp src/body_ltv_mpc_6d.cpp src/delay_aware_mpc_6d.cpp)
+target_include_directories(formation_control_node_6d_ltv_mpc PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include/${PROJECT_NAME}> "${OSQP_PREFIX}/include")
+ament_target_dependencies(formation_control_node_6d_ltv_mpc rclcpp geometry_msgs std_msgs nav_msgs tf2 tf2_ros)
+target_link_libraries(formation_control_node_6d_ltv_mpc Eigen3::Eigen ${osqp_vendor_LIBRARIES})
+install(TARGETS formation_control_node_6d_ltv_mpc DESTINATION lib/${PROJECT_NAME})
+
 if(BUILD_LEGACY_CONTROLLERS)
 
 add_executable(formation_control_node_6d_map_hpc
@@ -118,13 +125,6 @@ target_include_directories(formation_control_node_6d_delay_mpc PUBLIC $<BUILD_IN
 ament_target_dependencies(formation_control_node_6d_delay_mpc rclcpp geometry_msgs nav_msgs tf2 tf2_ros tf2_geometry_msgs)
 target_link_libraries(formation_control_node_6d_delay_mpc Eigen3::Eigen ${osqp_vendor_LIBRARIES})
 install(TARGETS formation_control_node_6d_delay_mpc DESTINATION lib/${PROJECT_NAME})
-
-# body 系航向耦合 LTV-MPC（对应 ltv_mpc_sim 的 BodyLtvMpc）。
-add_executable(formation_control_node_6d_ltv_mpc src/main_6d_ltv_mpc.cpp src/formation_control_node_6d_ltv_mpc.cpp src/body_ltv_mpc_6d.cpp src/delay_aware_mpc_6d.cpp)
-target_include_directories(formation_control_node_6d_ltv_mpc PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include/${PROJECT_NAME}> "${OSQP_PREFIX}/include")
-ament_target_dependencies(formation_control_node_6d_ltv_mpc rclcpp geometry_msgs std_msgs nav_msgs tf2 tf2_ros)
-target_link_libraries(formation_control_node_6d_ltv_mpc Eigen3::Eigen ${osqp_vendor_LIBRARIES})
-install(TARGETS formation_control_node_6d_ltv_mpc DESTINATION lib/${PROJECT_NAME})
 
 # ---- 以下目标暂不编译，降低实物 ARM 的内存占用；需要时改为 if(TRUE)。--------
 if(FALSE)
