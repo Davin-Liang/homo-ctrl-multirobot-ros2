@@ -62,9 +62,14 @@ def _resolve_option(context, name, experiment, fallback):
 
 def _setup(context):
     experiment_config = LaunchConfiguration("experiment_config").perform(context)
-    controller_config = LaunchConfiguration("controller_config").perform(context)
     recorder_config = LaunchConfiguration("recorder_config").perform(context)
     experiment = _load_experiment(experiment_config)
+    controller_config = _resolve_option(
+        context, "controller_config", experiment, "")
+    if not controller_config:
+        controller_config = os.path.join(
+            SHARE, "config",
+            "formation_single_follower_6d_map_hpc_artstein.yaml")
     enable_leader = _resolve_switch(
         context, "enable_leader_trajectory", experiment)
     enable_follower = _resolve_switch(
@@ -87,7 +92,9 @@ def _setup(context):
         raise RuntimeError(
             "state_source must be mocap, ekf_tf, or sim_odom")
     record_mode = LaunchConfiguration("record_mode")
-    follower_executable = LaunchConfiguration("follower_executable")
+    follower_executable = _resolve_option(
+        context, "follower_executable", experiment,
+        "formation_control_node_6d_map_hpc_artstein")
     use_sim_time = ParameterValue(
         LaunchConfiguration("use_sim_time"), value_type=bool)
 
@@ -209,9 +216,8 @@ def generate_launch_description():
             "record_mode", default_value="real",
             description="recorder output subdirectory: sim or real"),
         DeclareLaunchArgument(
-            "follower_executable",
-            default_value="formation_control_node_6d_map_hpc_artstein",
-            description="follower controller executable"),
+            "follower_executable", default_value="auto",
+            description="auto uses experiment YAML; else controller executable"),
         DeclareLaunchArgument(
             "enable_leader_trajectory", default_value="auto",
             description="auto uses experiment YAML; otherwise true or false"),
@@ -222,10 +228,8 @@ def generate_launch_description():
             "enable_recording", default_value="auto",
             description="auto uses experiment YAML; otherwise true or false"),
         DeclareLaunchArgument(
-            "controller_config",
-            default_value=os.path.join(
-                SHARE, "config",
-                "formation_single_follower_6d_map_hpc_artstein.yaml")),
+            "controller_config", default_value="auto",
+            description="auto uses experiment YAML; else controller YAML path"),
         DeclareLaunchArgument(
             "recorder_config",
             default_value=os.path.join(SHARE, "config", "record_trajectory.yaml")),

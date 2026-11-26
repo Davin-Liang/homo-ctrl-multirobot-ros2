@@ -554,7 +554,10 @@ ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.p
 ```
 
 `follower_executable` 可选择 Follower 控制器（默认 `formation_control_node_6d_map_hpc_artstein`，
-可换成 `formation_control_node_6d_ltv_mpc`）；记录器的 `controller_node_name` 会自动跟随该值。
+可换成 `formation_control_node_6d_ltv_mpc`）；`controller_config` 指定对应的控制器参数 YAML。
+记录器的 `controller_node_name` 会自动跟随 `follower_executable`。
+这两个参数也可写在实验 YAML 的 `follower_executable` / `controller_config` 中（launch 参数为默认
+`auto` 时采用 YAML 值，命令行可覆盖）；`controller_config` 留空则表示使用 launch 内置默认路径。
 
 #### 分阶段开关（`enable_leader_trajectory` / `enable_follower_control` / `enable_recording`）
 
