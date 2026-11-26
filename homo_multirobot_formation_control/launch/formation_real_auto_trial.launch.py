@@ -81,7 +81,7 @@ def _setup(context):
         raise RuntimeError(f"recorder_config does not exist: {recorder_config}")
 
     duration = float(experiment["duration"])
-    trial_id = LaunchConfiguration("trial_id")
+    trial_id = _resolve_option(context, "trial_id", experiment, "trial_01")
     leader_ns = LaunchConfiguration("leader_namespace")
     follower_ns = LaunchConfiguration("follower_namespace")
     state_source = _resolve_option(
@@ -202,7 +202,9 @@ def generate_launch_description():
             description=(
                 "Path to configured real-trial YAML; defaults to the "
                 "repository config")),
-        DeclareLaunchArgument("trial_id", default_value="trial_01"),
+        DeclareLaunchArgument(
+            "trial_id", default_value="auto",
+            description="auto uses experiment YAML; else explicit trial id"),
         DeclareLaunchArgument("leader_namespace", default_value="/robot1"),
         DeclareLaunchArgument("follower_namespace", default_value="/robot2"),
         DeclareLaunchArgument(
