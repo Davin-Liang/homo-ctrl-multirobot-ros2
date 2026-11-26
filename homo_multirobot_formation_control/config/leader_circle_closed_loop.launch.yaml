@@ -1,35 +1,74 @@
+# Leader 闭环圆轨迹统一参数文件。
+# 由 homo_multirobot_formation_control/leader_circle_closed_loop.launch.py 读取，
+# 作为 leader_circle_closed_loop_map.py 的默认参数；命令行 `参数:=值` 仍然优先。
 launch_defaults:
+  # ---- 节点与时钟 ----
+  # Leader 命名空间（不带前导斜杠，launch 会加 /）。
   namespace: robot1
+  # 是否使用 Gazebo 仿真时钟；仿真 true，动捕/实车 false。
   use_sim_time: true
+
+  # ---- 状态源 ----
   # 状态源：ekf_tf（EKF+TF，等价 odom_tf）/ mocap（动捕 pose+twist）/ sim_odom（Gazebo 原生 odom）
   state_source: ekf_tf
+  # ekf_tf 模式订阅的里程计话题（相对 <ns>）。
   odom_topic: odometry/filtered
+  # sim_odom 模式订阅的 Gazebo 原生 odom 话题（相对 <ns>）；pose 直接当 map 坐标。
   sim_odom_topic: odom
-  radius: 2.0
-  speed: 0.2
-  heading: 0.0
-  # fixed（固定 map 系朝向）或 tangent（沿圆切线）
-  heading_mode: fixed
-  direction: ccw
-  start_side: top
-  rate: 20.0
+  # 地图帧名。
   map_frame: map
+
+  # ---- 动捕（仅 state_source:=mocap）----
+  # 动捕 pose/twist 话题（相对 <ns>），要求 frame_id=map。
   mocap_pose_topic: mocap/pose
   mocap_twist_topic: mocap/twist
+  # 动捕数据超时（s），超时后发布零速。
   mocap_state_timeout: 0.10
+
+  # ---- 圆轨迹几何 ----
+  # 圆半径（m）。
+  radius: 2.0
+  # 沿圆切向的参考线速度（m/s）。
+  speed: 0.2
+  # 固定航向（度）；仅 heading_mode=fixed 时生效。
+  heading: 0.0
+  # 航向模式：fixed（固定 map 系朝向）或 tangent（沿圆切线）。
+  heading_mode: fixed
+  # 绕行方向：ccw（逆时针）或 cw（顺时针）。
+  direction: ccw
+  # 起点：top 或 bottom（圆的上下端点）。
+  start_side: top
+
+  # ---- 控制周期与延迟预测 ----
+  # 控制循环频率（Hz）。
+  rate: 20.0
+  # 命令纯输入死区（s），用于延迟预测。
   Td: 0.22
+  # 平移速度一阶响应时间常数（s）。
   tau_v: 0.43
+
+  # ---- 反馈增益与限幅 ----
+  # 位置/速度反馈增益。
   kp: 0.8
   kv: 0.2
+  # 偏航角速度增益。
   k_yaw: 1.5
+  # 线速度上限（m/s）与线加速度上限（m/s²）。
   max_linear_vel: 0.4
   max_linear_accel: 0.25
+  # 角速度上限（rad/s）与角加速度上限（rad/s²）。
   max_angular_vel: 0.8
   max_angular_accel: 1.0
+
+  # ---- 实验事件门控 ----
+  # true 时等待 /experiment/start 事件才启动；等待期间保持停车并发布 READY。
   wait_for_experiment_start: false
+  # 本轮实验编号，用于事件匹配。
   trial_id: trial_01
+  # 统一实验事件话题。
   experiment_start_topic: /experiment/start
   experiment_stop_topic: /experiment/stop
   experiment_abort_topic: /experiment/abort
   experiment_ready_topic: /experiment/leader_ready
+  # READY 心跳频率（Hz）。
   ready_rate: 2.0
