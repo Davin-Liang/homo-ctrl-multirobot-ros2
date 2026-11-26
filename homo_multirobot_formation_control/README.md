@@ -542,16 +542,19 @@ ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.p
 ```bash
 # 实车 + 动捕（默认）
 ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
-  state_source:=mocap use_sim_time:=false record_mode:=real
+  state_source:=mocap use_sim_time:=false
 
 # 仿真 + EKF（需要 map→<ns>_odom TF）
 ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
-  state_source:=ekf_tf use_sim_time:=true record_mode:=sim
+  state_source:=ekf_tf use_sim_time:=true
 
 # 仿真 + Gazebo 原生 odom（无需 EKF/slam）
 ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
-  state_source:=sim_odom use_sim_time:=true record_mode:=sim odom_topic:=odom
+  state_source:=sim_odom use_sim_time:=true odom_topic:=odom
 ```
+
+`record_mode` 默认 `auto`，跟随 `use_sim_time`：`true` → 记录到 `robot_traj/sim/`，
+`false` → `robot_traj/real/`；也可显式传 `record_mode:=sim` / `record_mode:=real` 覆盖。
 
 `follower_executable` 可选择 Follower 控制器（默认 `formation_control_node_6d_map_hpc_artstein`，
 可换成 `formation_control_node_6d_ltv_mpc`）；`controller_config` 指定对应的控制器参数 YAML。

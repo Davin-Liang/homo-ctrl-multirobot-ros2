@@ -15,7 +15,6 @@ from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from launch_ros.parameter_descriptions import ParameterValue
 
 
 PACKAGE = "homo_multirobot_formation_control"
@@ -91,12 +90,17 @@ def _setup(context):
     if state_source not in ("mocap", "ekf_tf", "sim_odom"):
         raise RuntimeError(
             "state_source must be mocap, ekf_tf, or sim_odom")
-    record_mode = LaunchConfiguration("record_mode")
+    use_sim_time = (
+        LaunchConfiguration("use_sim_time").perform(context).strip().lower()
+        in ("true", "1", "yes"))
+    record_mode = LaunchConfiguration("record_mode").perform(context).strip()
+    if record_mode == "auto":
+        record_mode = "sim" if use_sim_time else "real"
+    if record_mode not in ("sim", "real"):
+        raise RuntimeError("record_mode must be auto, sim, or real")
     follower_executable = _resolve_option(
         context, "follower_executable", experiment,
         "formation_control_node_6d_map_hpc_artstein")
-    use_sim_time = ParameterValue(
-        LaunchConfiguration("use_sim_time"), value_type=bool)
 
     coordinator = Node(
         package=PACKAGE,
@@ -213,8 +217,8 @@ def generate_launch_description():
             "use_sim_time", default_value="false",
             description="true for Gazebo simulation, false for real robot"),
         DeclareLaunchArgument(
-            "record_mode", default_value="real",
-            description="recorder output subdirectory: sim or real"),
+            "record_mode", default_value="auto",
+            description="auto follows use_sim_time; else sim or real"),
         DeclareLaunchArgument(
             "follower_executable", default_value="auto",
             description="auto uses experiment YAML; else controller executable"),
