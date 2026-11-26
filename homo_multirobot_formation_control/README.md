@@ -71,6 +71,52 @@ MAKEFLAGS="-j1" colcon build --packages-select homo_multirobot_formation_control
   --cmake-args -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-O2" -DBUILD_TESTING=OFF
 ```
 
+## 启动参数配置文件（launch_defaults）
+
+`config/` 下的 `*.launch.yaml` 是"launch 默认值"文件：对应 launch 在启动时从
+`homo_multirobot_formation_control` 的 share 目录读取它，把 `launch_defaults` 映射里的值作为
+`DeclareLaunchArgument` 默认值。命令行 `参数:=值` 仍然优先。
+
+目前有三份：
+
+| 配置文件 | 被哪个 launch 读取 | 位置参数命名 |
+|---|---|---|
+| `sim_two_robots.launch.yaml` | `homo_multirobot_gazebo/sim_two_robots.launch.py` | `robot1_x` / `robot2_x` / `robot1_yaw` … |
+| `sim_rf2o_ekf_two_robots.launch.yaml` | `homo_multirobot_localization/sim_rf2o_ekf_two_robots.launch.py` | `x1` / `x2` / `yaw1` / `yaw2` … |
+| `slam_toolbox_loc_two_robots.launch.yaml` | `homo_multirobot_nav/slam_toolbox_loc_two_robots.launch.py` | `x1` / `x2` / `yaw1` / `yaw2` … |
+
+### 通过 localization 组合启动时的覆盖规则
+
+`sim_rf2o_ekf_two_robots.launch.py` 会 include `sim_two_robots.launch.py`，并显式传入 22 个参数
+（值来自 `sim_rf2o_ekf_two_robots.launch.yaml`）。include 的显式参数**优先于**
+`sim_two_robots.launch.yaml`，因此：
+
+- **位置、命名空间、odom 开关等以 localization 的 YAML 为准**；
+- 只有 `use_ros2_control`、`robot1_name`、`robot2_name` 三个参数会回退到
+  `sim_two_robots.launch.yaml`；
+- 位置参数在 localization 层叫 **`x1`/`x2`/`y1`/`y2`/`yaw1`/`yaw2`**，不是 `robot1_x`。
+
+优先级：
+
+```text
+命令行（localization 层，如 x2:=5.0）
+  > sim_rf2o_ekf_two_robots.launch.yaml
+  > sim_two_robots.launch.yaml
+```
+
+直接启动 Gazebo 时用 `robot*_x` 命名，经过 localization 组合启动时用 `x1/x2` 命名：
+
+```bash
+# 直接 Gazebo（读 sim_two_robots.launch.yaml）
+ros2 launch homo_multirobot_gazebo sim_two_robots.launch.py robot2_x:=2.5
+
+# localization 组合（读 sim_rf2o_ekf_two_robots.launch.yaml，覆盖 Gazebo 配置）
+ros2 launch homo_multirobot_localization sim_rf2o_ekf_two_robots.launch.py x2:=2.5
+```
+
+> 注意：`robot2_x:=...` 在 localization 层不会被识别，也不会传递到被 include 的
+> `sim_two_robots.launch.py`；必须用 `x2:=...`。
+
 ## 算法原理 (6D Artstein Disc + HOCBF)
 
 该版本以 6D Artstein Disc 为名义编队控制器，并在最终平移命令发布前增加 map 系 predictor-HOCBF 安全滤波：
