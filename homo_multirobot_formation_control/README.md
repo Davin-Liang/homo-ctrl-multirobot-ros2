@@ -77,13 +77,14 @@ MAKEFLAGS="-j1" colcon build --packages-select homo_multirobot_formation_control
 `homo_multirobot_formation_control` 的 share 目录读取它，把 `launch_defaults` 映射里的值作为
 `DeclareLaunchArgument` 默认值。命令行 `参数:=值` 仍然优先。
 
-目前有三份：
+目前有四份：
 
 | 配置文件 | 被哪个 launch 读取 | 位置参数命名 |
 |---|---|---|
 | `sim_two_robots.launch.yaml` | `homo_multirobot_gazebo/sim_two_robots.launch.py` | `robot1_x` / `robot2_x` / `robot1_yaw` … |
 | `sim_rf2o_ekf_two_robots.launch.yaml` | `homo_multirobot_localization/sim_rf2o_ekf_two_robots.launch.py` | `x1` / `x2` / `yaw1` / `yaw2` … |
 | `slam_toolbox_loc_two_robots.launch.yaml` | `homo_multirobot_nav/slam_toolbox_loc_two_robots.launch.py` | `x1` / `x2` / `yaw1` / `yaw2` … |
+| `leader_circle_closed_loop.launch.yaml` | `homo_multirobot_formation_control/leader_circle_closed_loop.launch.py` | —（本包 launch） |
 
 ### 通过 localization 组合启动时的覆盖规则
 
@@ -364,28 +365,40 @@ ros2 launch homo_multirobot_formation_control formation_single_follower_6d_map_h
 
 ## 闭环领航轨迹
 
-### leader_circle_closed_loop — 延迟感知闭环圆轨迹
+### leader_circle_closed_loop — 统一闭环圆轨迹（ekf_tf / mocap / sim_odom）
 
-该节点依赖 `odometry/filtered` 和 `map -> <robot>_odom` TF，并使用 `Td + tau_v` 前瞻参考和一阶速度预测抑制相位滞后。
+统一节点为 `leader_circle_closed_loop_map.py`，通过 `state_source` 选择状态源：
+
+- `ekf_tf`（默认，等价 `odom_tf`）：订阅 `odometry/filtered` 并查 `map -> <robot>_odom` TF；
+- `mocap`：订阅 `mocap/pose` 与 `mocap/twist`（`frame_id` 必须为 `map`）；
+- `sim_odom`：直接订阅 `<ns>/odom`（Gazebo `planar_move`），不查 TF，不需要 EKF/slam。
+
+统一 launch 的默认值来自 `config/leader_circle_closed_loop.launch.yaml`：
 
 ```bash
-ros2 run homo_multirobot_formation_control leader_circle_closed_loop.py \
-  --ros-args -r __ns:=/robot1 \
-  -p radius:=2.0 -p speed:=0.2 -p heading:=0.0 -p heading_mode:=fixed \
-  -p start_side:=top -p direction:=ccw -p Td:=0.22 -p tau_v:=0.43
+# ekf_tf（默认）
+ros2 launch homo_multirobot_formation_control leader_circle_closed_loop.launch.py \
+  namespace:=robot1 state_source:=ekf_tf radius:=2.0 speed:=0.2
 
-# Gazebo 延迟仿真：先启动机器人仿真与定位链路
-ros2 launch homo_multirobot_formation_control leader_circle_closed_loop_with_delay.launch.py \
-  namespace:=robot1 start_side:=bottom direction:=ccw \
-  radius:=1.0 speed:=0.35 Td:=0.22 tau_v:=0.43 \
-  motor_tau:=0.43 transport_delay:=0.22 delay_max_accel:=0.5
+# mocap
+ros2 launch homo_multirobot_formation_control leader_circle_closed_loop.launch.py \
+  namespace:=robot1 state_source:=mocap
+
+# sim_odom：只要 Gazebo（两车发布 /robot*/odom）
+ros2 launch homo_multirobot_formation_control leader_circle_closed_loop.launch.py \
+  namespace:=robot1 state_source:=sim_odom
 ```
 
 | 常用命令行参数 | 默认值 | 作用 |
 | --- | ---: | --- |
+| `namespace` / `state_source` | `robot1` / `ekf_tf` | Leader 命名空间与状态源（`ekf_tf`/`mocap`/`sim_odom`） |
 | `radius` / `speed` / `heading` | 2.0 / 0.2 / 0.0 | 圆半径、参考速度与固定航向 |
-| `heading_mode` / `start_side` / `direction` | `fixed` / `top` / `ccw` | 航向模式、起始端点与方向 |
+| `heading_mode` / `start_side` / `direction` | `fixed` / `top` / `ccw` | 航向模式（`fixed`/`tangent`）、起始端点与方向 |
 | `Td` / `tau_v` | 0.22 / 0.43 | 输入死区与平移速度响应时间常数（s） |
+| `map_frame` / `mocap_state_timeout` | `map` / 0.10 | 地图帧与动捕超时（s） |
+| `wait_for_experiment_start` / `trial_id` | `false` / `trial_01` | 统一实验事件门控 |
+
+旧的 `leader_circle_closed_loop_map.launch.py`（默认 `state_source:=mocap`）仍保留兼容；`leader_circle_closed_loop.py` 仍可用 `ros2 run` 直接启动（仅 `odometry/filtered`，无 TF/动捕）。
 
 ### leader_eight_closed_loop_map — Map 系闭环 8 字轨迹
 

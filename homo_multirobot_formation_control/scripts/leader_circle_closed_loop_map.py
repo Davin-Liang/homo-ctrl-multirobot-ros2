@@ -88,6 +88,17 @@ def circle_reference(
     return position, velocity
 
 
+def reference_heading(
+    heading_mode: str,
+    fixed_heading: float,
+    reference_velocity: np.ndarray,
+) -> float:
+    """Return fixed yaw or the forward tangent yaw of a circle reference."""
+    if heading_mode == 'tangent':
+        return math.atan2(reference_velocity[1], reference_velocity[0])
+    return fixed_heading
+
+
 def artstein_integral(
     command_history: Iterable[np.ndarray],
     dt: float,
@@ -167,10 +178,12 @@ class LeaderCircleClosedLoop(Node):
         self.declare_parameter('radius', 2.0)
         self.declare_parameter('speed', 0.2)
         self.declare_parameter('heading', 0.0)
+        self.declare_parameter('heading_mode', 'fixed')
         self.declare_parameter('direction', 'ccw')
         self.declare_parameter('start_side', 'top')
         self.declare_parameter('rate', 20.0)
         self.declare_parameter('odom_topic', 'odometry/filtered')
+        self.declare_parameter('sim_odom_topic', 'odom')
         self.declare_parameter('state_source', 'odom_tf')
         self.declare_parameter('mocap_pose_topic', 'mocap/pose')
         self.declare_parameter('mocap_twist_topic', 'mocap/twist')
@@ -196,6 +209,7 @@ class LeaderCircleClosedLoop(Node):
         self.radius = float(self.get_parameter('radius').value)
         self.speed = float(self.get_parameter('speed').value)
         self.heading = math.radians(float(self.get_parameter('heading').value))
+        self.heading_mode = str(self.get_parameter('heading_mode').value)
         self.direction = str(self.get_parameter('direction').value)
         self.start_side = str(self.get_parameter('start_side').value)
         self.rate = float(self.get_parameter('rate').value)
@@ -228,8 +242,13 @@ class LeaderCircleClosedLoop(Node):
             raise ValueError('Td must be non-negative and tau_v must be positive')
         if self.start_side not in ('top', 'bottom'):
             raise ValueError("start_side must be 'top' or 'bottom'")
-        if self.state_source not in ('odom_tf', 'mocap'):
-            raise ValueError("state_source must be 'odom_tf' or 'mocap'")
+        if self.state_source == 'ekf_tf':
+            self.state_source = 'odom_tf'  # alias: ekf_tf 与 odom_tf 等价
+        if self.state_source not in ('odom_tf', 'mocap', 'sim_odom'):
+            raise ValueError(
+                "state_source must be 'odom_tf' (or 'ekf_tf'), 'mocap', or 'sim_odom'")
+        if self.heading_mode not in ('fixed', 'tangent'):
+            raise ValueError("heading_mode must be 'fixed' or 'tangent'")
         if self.mocap_state_timeout <= 0.0:
             raise ValueError('mocap_state_timeout must be positive')
         if self.ready_rate <= 0.0:
@@ -273,6 +292,14 @@ class LeaderCircleClosedLoop(Node):
             odom_topic = str(self.get_parameter('odom_topic').value)
             self.subscription = self.create_subscription(
                 Odometry, odom_topic, self.odom_callback, 10)
+        elif self.state_source == 'sim_odom':
+            # Gazebo 原生 odom：pose 直接当 map，不查 TF；twist 按 body 系。
+            self.tf_buffer = None
+            self.tf_listener = None
+            odom_topic = str(self.get_parameter('sim_odom_topic').value)
+            self.subscription = self.create_subscription(
+                Odometry, odom_topic, self.sim_odom_callback,
+                qos_profile_sensor_data)
         else:
             self.tf_buffer = None
             self.tf_listener = None
@@ -305,7 +332,7 @@ class LeaderCircleClosedLoop(Node):
             'closed-loop circle: '
             f'R={self.radius:.2f} m v={self.speed:.2f} m/s '
             f'omega={self.omega_ref:.3f} rad/s heading='
-            f'{math.degrees(self.heading):.1f} deg '
+            f'{math.degrees(self.heading):.1f} deg ({self.heading_mode}) '
             f'start_side={self.start_side} '
             f'map_frame={self.map_frame} state_source={self.state_source} '
             f'Td={self.td:.2f} s tau_v={self.tau_v:.2f} s')
@@ -353,6 +380,19 @@ class LeaderCircleClosedLoop(Node):
         self.accept_state(position, velocity_map, yaw)
         self.localization_valid = True
         self.tf_warning_emitted = False
+
+    def sim_odom_callback(self, message: Odometry) -> None:
+        """Gazebo 原生 odom：pose 直接当 map 坐标，body 系 twist 转到 map 速度。"""
+        position = np.array([
+            message.pose.pose.position.x, message.pose.pose.position.y])
+        yaw = yaw_from_quaternion(
+            message.pose.pose.orientation.x, message.pose.pose.orientation.y,
+            message.pose.pose.orientation.z, message.pose.pose.orientation.w)
+        body_velocity = np.array([
+            message.twist.twist.linear.x, message.twist.twist.linear.y])
+        velocity_map = body_to_map(body_velocity, yaw)
+        self.accept_state(position, velocity_map, yaw)
+        self.localization_valid = True
 
     def mocap_pose_callback(self, message: PoseStamped) -> None:
         if message.header.frame_id != self.map_frame:
@@ -554,7 +594,9 @@ class LeaderCircleClosedLoop(Node):
             self.dt)
         map_command = limit_norm(map_command, self.max_linear_vel)
 
-        yaw_error = wrap_angle(self.heading - self.yaw)
+        desired_heading = reference_heading(
+            self.heading_mode, self.heading, reference_velocity)
+        yaw_error = wrap_angle(desired_heading - self.yaw)
         omega_command = max(
             -self.max_angular_vel,
             min(self.max_angular_vel, self.k_yaw * yaw_error))

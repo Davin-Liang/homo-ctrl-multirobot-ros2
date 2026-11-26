@@ -1,0 +1,35 @@
+launch_defaults:
+  namespace: robot1
+  use_sim_time: true
+  # 状态源：ekf_tf（EKF+TF，等价 odom_tf）/ mocap（动捕 pose+twist）/ sim_odom（Gazebo 原生 odom）
+  state_source: ekf_tf
+  odom_topic: odometry/filtered
+  sim_odom_topic: odom
+  radius: 2.0
+  speed: 0.2
+  heading: 0.0
+  # fixed（固定 map 系朝向）或 tangent（沿圆切线）
+  heading_mode: fixed
+  direction: ccw
+  start_side: top
+  rate: 20.0
+  map_frame: map
+  mocap_pose_topic: mocap/pose
+  mocap_twist_topic: mocap/twist
+  mocap_state_timeout: 0.10
+  Td: 0.22
+  tau_v: 0.43
+  kp: 0.8
+  kv: 0.2
+  k_yaw: 1.5
+  max_linear_vel: 0.4
+  max_linear_accel: 0.25
+  max_angular_vel: 0.8
+  max_angular_accel: 1.0
+  wait_for_experiment_start: false
+  trial_id: trial_01
+  experiment_start_topic: /experiment/start
+  experiment_stop_topic: /experiment/stop
+  experiment_abort_topic: /experiment/abort
+  experiment_ready_topic: /experiment/leader_ready
+  ready_rate: 2.0
