@@ -23,6 +23,54 @@
 4D、4D Artstein、4D Artstein-LQR、6D、6D+OA、6D Disc 与 6D Artstein Disc 的版本说明、算法和启动示例见
 [doc/controller_variants.md](doc/controller_variants.md)。
 
+## 编译
+
+从 **colcon 工作空间根目录**编译（不要在包源码目录内直接 `colcon build`，否则会在源码仓库里生成独立的 `build/`、`install/`、`log/`）：
+
+```bash
+cd ~/ros-projects/homo_multirobot_ws
+source /opt/ros/humble/setup.bash
+
+# 默认：只编译 6d_map_hpc_artstein 与 6d_ltv_mpc 两个控制器
+colcon build --packages-select homo_multirobot_formation_control \
+  --symlink-install --cmake-args -DBUILD_TESTING=OFF
+```
+
+其余旧控制器（原版 4D、4D Artstein、6D Map HPC、6D Delay-Aware MPC、6D Artstein Disc 等）由 `BUILD_LEGACY_CONTROLLERS` 控制，默认 `OFF`。需要时显式打开：
+
+```bash
+colcon build --packages-select homo_multirobot_formation_control \
+  --symlink-install \
+  --cmake-args -DBUILD_TESTING=OFF -DBUILD_LEGACY_CONTROLLERS=ON
+```
+
+构建产物在 `install/homo_multirobot_formation_control/lib/homo_multirobot_formation_control/`：
+
+- 默认：`formation_control_node_6d_map_hpc_artstein`、`formation_control_node_6d_ltv_mpc`
+- 加 `-DBUILD_LEGACY_CONTROLLERS=ON`：额外产出 `formation_control_node`、`formation_control_node_4d_artstein`、`formation_control_node_6d_map_hpc`、`formation_control_node_6d_delay_mpc`、`formation_control_node_6d_artstein_disc`
+
+### 编译并运行测试
+
+```bash
+colcon build --packages-select homo_multirobot_formation_control \
+  --symlink-install --cmake-args -DBUILD_TESTING=ON -DBUILD_LEGACY_CONTROLLERS=OFF
+colcon test --packages-select homo_multirobot_formation_control
+# LTV-MPC 核心库单测可直接跑：
+./build/homo_multirobot_formation_control/test_body_ltv_mpc_6d
+```
+
+### 实车 ARM 单线程编译
+
+ARM 内存有限时用单线程，避免模板实例化 OOM：
+
+```bash
+rm -rf ~/ros-projects/homo_multirobot_ws/build/homo_multirobot_formation_control
+cd ~/ros-projects/homo_multirobot_ws
+MAKEFLAGS="-j1" colcon build --packages-select homo_multirobot_formation_control \
+  --symlink-install --executor sequential --parallel-workers 1 \
+  --cmake-args -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-O2" -DBUILD_TESTING=OFF
+```
+
 ## 算法原理 (6D Artstein Disc + HOCBF)
 
 该版本以 6D Artstein Disc 为名义编队控制器，并在最终平移命令发布前增加 map 系 predictor-HOCBF 安全滤波：
