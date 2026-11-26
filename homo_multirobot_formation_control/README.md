@@ -341,7 +341,8 @@ ros2 launch homo_multirobot_formation_control formation_single_follower_6d_map_h
 | 常用命令行参数 | 默认值 | 作用 |
 | --- | ---: | --- |
 | `leader_ns` / `follower_ns` | `/robot1` / `/robot2` | Leader 与 Follower 命名空间 |
-| `state_source` / `mocap_state_timeout` | `ekf_tf` / 0.10 | 状态来源与动捕状态超时急停阈值（s） |
+| `state_source` / `odom_topic` | `ekf_tf` / `odom` | 状态来源（`ekf_tf` / `mocap` / `sim_odom`）；`sim_odom` 订阅 `<ns>/<odom_topic>`，pose 直接用、twist 按 body 系 |
+| `mocap_state_timeout` | 0.10 | 动捕状态超时急停阈值（s） |
 | `radius` / `m_p` / `tol` | 1.0 / 4 / 0.2 | 固定 map 系编队半径、候选点数与切换收益阈值 |
 | `tau` / `tau_yaw` / `Td` | 0.43 / 0.43 / 0.35 | 平移/偏航预测时间常数与纯输入延迟（s） |
 | `enable_artstein_compensation` / `enable_forward_prediction` | `true` / `true` | Artstein 延迟补偿与前向预测开关 |

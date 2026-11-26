@@ -51,6 +51,8 @@ private:
   bool odom_to_state(const std::string& ns,
                      const nav_msgs::msg::Odometry::SharedPtr& odom,
                      State6D& state);
+  bool sim_odom_to_state(const nav_msgs::msg::Odometry::SharedPtr& odom,
+                         State6D& state);
   Eigen::VectorXd predict_leader_state(const Eigen::VectorXd& x,
                                        double horizon) const;
   Eigen::VectorXd predict_follower_state(const State6D& measured);
@@ -63,6 +65,7 @@ private:
 
   std::string leader_ns_, follower_ns_;
   std::string state_source_;
+  std::string odom_topic_;
   double mocap_state_timeout_ = 0.10;
   double control_rate_ = 20.0;
   double tau_v_ = 0.43;

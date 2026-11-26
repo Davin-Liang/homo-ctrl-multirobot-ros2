@@ -34,6 +34,7 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
   leader_ns_ = declare_parameter("leader_ns", "/robot1");
   follower_ns_ = declare_parameter("follower_ns", "/robot2");
   state_source_ = declare_parameter("state_source", "ekf_tf");
+  odom_topic_ = declare_parameter("odom_topic", "odom");
   mocap_state_timeout_ = declare_parameter("mocap_state_timeout", 0.10);
   wait_for_experiment_start_ =
       declare_parameter("wait_for_experiment_start", false);
@@ -48,8 +49,10 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
       "experiment_ready_topic", "/experiment/follower_ready");
   ready_rate_ = declare_parameter("ready_rate", 2.0);
   experiment_gate_ = ExperimentSyncGate(wait_for_experiment_start_, trial_id_);
-  if (state_source_ != "ekf_tf" && state_source_ != "mocap") {
-    throw std::invalid_argument("6D Map HPC: state_source must be ekf_tf or mocap");
+  if (state_source_ != "ekf_tf" && state_source_ != "mocap" &&
+      state_source_ != "sim_odom") {
+    throw std::invalid_argument(
+        "6D Map HPC: state_source must be ekf_tf, mocap, or sim_odom");
   }
   if (mocap_state_timeout_ <= 0.0) {
     throw std::invalid_argument("6D Map HPC: mocap_state_timeout must be positive");
@@ -159,6 +162,21 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
       follower_ok_ = true;
       follower_odom_stamp_ = m->header.stamp;
     });
+  } else if (state_source_ == "sim_odom") {
+    leader_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+      leader_ns_ + "/" + odom_topic_, qos,
+      [this](nav_msgs::msg::Odometry::SharedPtr m) {
+        leader_odom_ = m;
+        leader_ok_ = true;
+        leader_odom_stamp_ = m->header.stamp;
+      });
+    follower_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+      follower_ns_ + "/" + odom_topic_, qos,
+      [this](nav_msgs::msg::Odometry::SharedPtr m) {
+        follower_odom_ = m;
+        follower_ok_ = true;
+        follower_odom_stamp_ = m->header.stamp;
+      });
   } else {
     leader_mocap_pose_sub_ = create_subscription<geometry_msgs::msg::PoseStamped>(leader_ns_ + "/mocap/pose", qos, [this](geometry_msgs::msg::PoseStamped::SharedPtr m) { leader_mocap_pose_ = m; leader_mocap_received_ = now(); leader_ok_ = true; });
     follower_mocap_pose_sub_ = create_subscription<geometry_msgs::msg::PoseStamped>(follower_ns_ + "/mocap/pose", qos, [this](geometry_msgs::msg::PoseStamped::SharedPtr m) { follower_mocap_pose_ = m; follower_mocap_received_ = now(); follower_ok_ = true; });
@@ -286,6 +304,24 @@ bool FormationController6DMapHpcArtstein::odom_to_state(
   }
 }
 
+bool FormationController6DMapHpcArtstein::sim_odom_to_state(
+    const nav_msgs::msg::Odometry::SharedPtr& odom,
+    State6D& state)
+{
+  if (!odom) {
+    return false;
+  }
+  // Gazebo 原生 odom：pose 已是 world/map 坐标，不查 TF；twist 按 body 系处理。
+  state.x(0) = odom->pose.pose.position.x;
+  state.x(1) = odom->pose.pose.position.y;
+  state.x(2) = msg_yaw(odom->pose.pose.orientation);
+  state.x(3) = odom->twist.twist.linear.x;  // body 系
+  state.x(4) = odom->twist.twist.linear.y;  // body 系
+  state.x(5) = odom->twist.twist.angular.z;
+  state.v_map = body_to_map(state.x(2), state.x.segment<2>(3));
+  return true;
+}
+
 Eigen::VectorXd FormationController6DMapHpcArtstein::predict_leader_state(
     const Eigen::VectorXd& x, double horizon) const
 {
@@ -384,6 +420,9 @@ void FormationController6DMapHpcArtstein::timer_cb()
   if (state_source_ == "ekf_tf") {
     if (!odom_to_state(leader_ns_, leader_odom_, leader) ||
         !odom_to_state(follower_ns_, follower_odom_, follower)) return;
+  } else if (state_source_ == "sim_odom") {
+    if (!sim_odom_to_state(leader_odom_, leader) ||
+        !sim_odom_to_state(follower_odom_, follower)) return;
   } else {
     if (!leader_mocap_pose_ || !leader_mocap_twist_ || !follower_mocap_pose_ || !follower_mocap_twist_ ||
         (current_time - leader_mocap_received_).seconds() > mocap_state_timeout_ ||
