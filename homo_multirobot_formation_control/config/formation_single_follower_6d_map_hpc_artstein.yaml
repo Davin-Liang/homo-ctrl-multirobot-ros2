@@ -57,6 +57,12 @@
     # 是否外推 Leader 参考位姿；false 时直接用当前实测 Leader 位姿作为
     # Follower 参考，Follower 自身的 Artstein 补偿与前向预测不受影响。
     enable_leader_prediction: true
+    # Leader 常速度外推时长选择：
+    #   auto       —— 按 enable_artstein_compensation / enable_forward_prediction 叠加（原行为）
+    #   forward    —— 只用 forward_prediction_horizon
+    #   td         —— 只用 Td
+    #   td_forward —— Td + forward_prediction_horizon
+    leader_prediction_horizon_mode: "auto"
     # 全向轮滚动半径（m）。
     wheel_radius: 0.03
     # 机器人中心到车轮距离（m）。

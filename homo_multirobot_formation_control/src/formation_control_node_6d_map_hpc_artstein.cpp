@@ -85,6 +85,10 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
   // Follower 参考，Follower 自身的 Artstein 补偿与前向预测保持不变。
   leader_prediction_enabled_ =
       declare_parameter("enable_leader_prediction", true);
+  // Leader 常速度外推时长：auto / forward / td / td_forward。
+  // auto 保持既有叠加行为；其余三种为显式选择。
+  leader_prediction_horizon_mode_ =
+      declare_parameter("leader_prediction_horizon_mode", "auto");
   const double configured_forward_prediction_horizon =
       declare_parameter("forward_prediction_horizon", 0.0);
   forward_prediction_horizon_ = configured_forward_prediction_horizon > 0.0
@@ -114,17 +118,28 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
   if (Td_ < 0.0) {
     throw std::invalid_argument("6D Artstein Disc: Td must be non-negative");
   }
+  if (leader_prediction_horizon_mode_ != "auto" &&
+      leader_prediction_horizon_mode_ != "forward" &&
+      leader_prediction_horizon_mode_ != "td" &&
+      leader_prediction_horizon_mode_ != "td_forward") {
+    throw std::invalid_argument(
+        "6D Artstein Disc: leader_prediction_horizon_mode must be "
+        "auto, forward, td, or td_forward");
+  }
   if (hpc_c_min <= 0.0 || hpc_c_min > 1.0) {
     throw std::invalid_argument("6D Artstein Disc: hpc_c_min must be in (0, 1]");
   }
 
   RCLCPP_INFO(get_logger(),
       "Prediction: leader_prediction=%d artstein=%d forward=%d "
-      "forward_horizon=%.3fs Td=%.3fs",
+      "forward_horizon=%.3fs Td=%.3fs leader_horizon_mode=%s "
+      "leader_horizon=%.3fs",
       leader_prediction_enabled_ ? 1 : 0,
       enable_artstein_compensation_ ? 1 : 0,
       enable_forward_prediction_ ? 1 : 0,
-      forward_prediction_horizon_, Td_);
+      forward_prediction_horizon_, Td_,
+      leader_prediction_horizon_mode_.c_str(),
+      leader_extrapolation_horizon());
 
   double dt = 1.0 / control_rate_;
   build_predictors(tau_v_, tau_w_, Td_, dt);
@@ -197,7 +212,7 @@ FormationController6DMapHpcArtstein::FormationController6DMapHpcArtstein()
   cmd_pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
 
   if (wait_for_experiment_start_) {
-    const auto event_qos = rclcpp::QoS(1).reliable().transient_local();
+    const auto event_qos = rclcpp::QoS(1).reliable();
     follower_ready_pub_ = create_publisher<std_msgs::msg::String>(
         experiment_ready_topic, event_qos);
     experiment_start_sub_ = create_subscription<std_msgs::msg::String>(
@@ -380,6 +395,25 @@ Eigen::VectorXd FormationController6DMapHpcArtstein::predict_follower_state(
   return out;
 }
 
+double FormationController6DMapHpcArtstein::leader_extrapolation_horizon() const
+{
+  if (!leader_prediction_enabled_) {
+    return 0.0;
+  }
+  if (leader_prediction_horizon_mode_ == "forward") {
+    return forward_prediction_horizon_;
+  }
+  if (leader_prediction_horizon_mode_ == "td") {
+    return Td_;
+  }
+  if (leader_prediction_horizon_mode_ == "td_forward") {
+    return Td_ + forward_prediction_horizon_;
+  }
+  // auto：保持既有行为（Artstein 补偿与前向预测各自贡献）。
+  return (enable_artstein_compensation_ ? Td_ : 0.0) +
+         (enable_forward_prediction_ ? forward_prediction_horizon_ : 0.0);
+}
+
 void FormationController6DMapHpcArtstein::reset_for_experiment_start()
 {
   controller_initialized_ = false;
@@ -450,10 +484,7 @@ void FormationController6DMapHpcArtstein::timer_cb()
     return;
   }
   const bool target_switched = ctrl_->select_target(leader.x, follower.x);
-  const double prediction_horizon = leader_prediction_enabled_
-      ? (enable_artstein_compensation_ ? Td_ : 0.0) +
-            (enable_forward_prediction_ ? forward_prediction_horizon_ : 0.0)
-      : 0.0;
+  const double prediction_horizon = leader_extrapolation_horizon();
 
   if (enable_leader_cmd_feedforward_ && leader_cmd_ &&
       leader_cmd_sequence_ != processed_leader_cmd_sequence_) {

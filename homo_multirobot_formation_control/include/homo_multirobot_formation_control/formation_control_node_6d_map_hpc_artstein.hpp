@@ -56,6 +56,7 @@ private:
   Eigen::VectorXd predict_leader_state(const Eigen::VectorXd& x,
                                        double horizon) const;
   Eigen::VectorXd predict_follower_state(const State6D& measured);
+  double leader_extrapolation_horizon() const;
   void reset_for_experiment_start();
   void publish_ready_if_fresh(const rclcpp::Time& now);
 
@@ -74,6 +75,7 @@ private:
   bool enable_artstein_compensation_ = true;
   bool enable_forward_prediction_ = true;
   bool leader_prediction_enabled_ = true;
+  std::string leader_prediction_horizon_mode_ = "auto";
   double forward_prediction_horizon_ = 0.43;
   double max_linear_vel_ = 1.0;
   double max_angular_vel_ = 0.5;

@@ -347,6 +347,7 @@ ros2 launch homo_multirobot_formation_control formation_single_follower_6d_map_h
 | `tau` / `tau_yaw` / `Td` | 0.43 / 0.43 / 0.35 | 平移/偏航预测时间常数与纯输入延迟（s） |
 | `enable_artstein_compensation` / `enable_forward_prediction` | `true` / `true` | Artstein 延迟补偿与前向预测开关 |
 | `enable_leader_prediction` | `true` | 是否外推 Leader 参考位姿（不影响 Follower 补偿） |
+| `leader_prediction_horizon_mode` | `auto` | Leader 外推时长：`auto`（按补偿/前向叠加）/ `forward`（只用 `forward_prediction_horizon`）/ `td`（只用 `Td`）/ `td_forward`（`Td + forward_prediction_horizon`） |
 | `forward_prediction_horizon` | 0.3 | 额外前向预测时域（s） |
 | `initial_min_lambda` / `switch_min_lambda` | 2.0 / 4.0 | 初始与切换后 LPC 极点下界 |
 | `max_linear_vel` / `max_angular_vel` | 0.45 / 0.8 | 线速度与角速度上限 |
