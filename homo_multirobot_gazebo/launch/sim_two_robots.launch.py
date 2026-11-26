@@ -1,9 +1,10 @@
 import os
 import shutil
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import DeclareLaunchArgument as _DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.actions import SetEnvironmentVariable
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -11,6 +12,25 @@ from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitut
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+
+
+config_file = os.path.join(
+    get_package_share_directory("homo_multirobot_formation_control"),
+    "config", "sim_two_robots.launch.yaml")
+with open(config_file, encoding="utf-8") as stream:
+    defaults = yaml.safe_load(stream)["launch_defaults"]
+
+
+def _launch_default(value):
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def DeclareLaunchArgument(name, default_value=None, description=None):
+    # 配置里有的参数用 YAML 默认值；没配置的（如 world/rviz_config 的计算路径）沿用调用方默认。
+    if name in defaults:
+        return _DeclareLaunchArgument(
+            name, default_value=_launch_default(defaults[name]), description=description)
+    return _DeclareLaunchArgument(name, default_value=default_value, description=description)
 
 
 def _opaque_setup(context, *args, **kwargs):

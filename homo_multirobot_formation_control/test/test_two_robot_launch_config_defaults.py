@@ -20,6 +20,7 @@ LAUNCH_CONFIGS = {
             "y2", "robot2_z", "yaw2", "planar_publish_odom", "planar_publish_odom_tf",
             "rf2o_publish_tf",
         },
+        "pose_args": ("x1", "y1", "yaw1", "x2", "y2", "yaw2"),
     },
     "slam_toolbox_loc_two_robots.launch.yaml": {
         "launch": REPO_DIR / "homo_multirobot_nav" / "launch"
@@ -30,6 +31,24 @@ LAUNCH_CONFIGS = {
             "robot2_namespace", "robot1_prefix", "robot2_prefix",
             "x1", "y1", "yaw1", "x2", "y2", "yaw2",
         },
+        "pose_args": ("x1", "y1", "yaw1", "x2", "y2", "yaw2"),
+    },
+    "sim_two_robots.launch.yaml": {
+        "launch": REPO_DIR / "homo_multirobot_gazebo" / "launch"
+        / "sim_two_robots.launch.py",
+        "keys": {
+            "use_sim_time", "use_ros2_control", "planar_publish_odom",
+            "planar_publish_odom_tf", "world_name", "gui", "server",
+            "verbose", "software_rendering", "robot1_name", "robot2_name",
+            "robot1_namespace", "robot2_namespace", "robot1_prefix",
+            "robot2_prefix", "robot1_x", "robot1_y", "robot1_z", "robot1_yaw",
+            "robot2_x", "robot2_y", "robot2_z", "robot2_yaw",
+            "publish_world_tf", "use_rviz",
+        },
+        "pose_args": (
+            "robot1_x", "robot1_y", "robot1_yaw",
+            "robot2_x", "robot2_y", "robot2_yaw",
+        ),
     },
 }
 
@@ -60,7 +79,7 @@ class TestTwoRobotLaunchConfigDefaults(unittest.TestCase):
                 self.assertIn(config_name, source)
                 self.assertIn("yaml.safe_load", source)
                 self.assertIn("_launch_default(defaults[name])", source)
-                for pose_arg in ("x1", "y1", "yaw1", "x2", "y2", "yaw2"):
+                for pose_arg in expected["pose_args"]:
                     self.assertIn(f'LaunchConfiguration("{pose_arg}")', source)
                     self.assertRegex(
                         source, rf'DeclareLaunchArgument\(\s*"{pose_arg}"'
