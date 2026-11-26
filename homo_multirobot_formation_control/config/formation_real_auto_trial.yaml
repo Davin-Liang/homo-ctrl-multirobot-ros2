@@ -7,6 +7,11 @@ experiment_trial_coordinator:
     # Leader 与 Follower 的 ROS 命名空间。
     leader_ns: "/robot1"
     follower_ns: "/robot2"
+    # 状态源：mocap（动捕）/ ekf_tf（EKF+TF）/ sim_odom（Gazebo 原生 odom）。
+    # launch 参数 state_source 默认为 auto，即采用此处的值；命令行可覆盖。
+    state_source: "mocap"
+    # sim_odom 模式订阅的 odom 话题（相对 <ns>）。
+    odom_topic: "odom"
 
     # 是否在归位完成后启动 Leader 圆轨迹；false 时 Leader 保持停止。
     enable_leader_trajectory: true

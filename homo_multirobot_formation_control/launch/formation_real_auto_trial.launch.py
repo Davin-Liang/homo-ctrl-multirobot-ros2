@@ -53,6 +53,13 @@ def _resolve_switch(context, name, experiment):
     raise RuntimeError(f"{name} must be auto, true, or false")
 
 
+def _resolve_option(context, name, experiment, fallback):
+    value = LaunchConfiguration(name).perform(context).strip()
+    if value == "auto":
+        return str(experiment.get(name, fallback))
+    return value
+
+
 def _setup(context):
     experiment_config = LaunchConfiguration("experiment_config").perform(context)
     controller_config = LaunchConfiguration("controller_config").perform(context)
@@ -73,8 +80,12 @@ def _setup(context):
     trial_id = LaunchConfiguration("trial_id")
     leader_ns = LaunchConfiguration("leader_namespace")
     follower_ns = LaunchConfiguration("follower_namespace")
-    state_source = LaunchConfiguration("state_source")
-    odom_topic = LaunchConfiguration("odom_topic")
+    state_source = _resolve_option(
+        context, "state_source", experiment, "mocap")
+    odom_topic = _resolve_option(context, "odom_topic", experiment, "odom")
+    if state_source not in ("mocap", "ekf_tf", "sim_odom"):
+        raise RuntimeError(
+            "state_source must be mocap, ekf_tf, or sim_odom")
     record_mode = LaunchConfiguration("record_mode")
     follower_executable = LaunchConfiguration("follower_executable")
     use_sim_time = ParameterValue(
@@ -186,11 +197,11 @@ def generate_launch_description():
         DeclareLaunchArgument("leader_namespace", default_value="/robot1"),
         DeclareLaunchArgument("follower_namespace", default_value="/robot2"),
         DeclareLaunchArgument(
-            "state_source", default_value="mocap",
-            description="mocap / ekf_tf / sim_odom for all trial nodes"),
+            "state_source", default_value="auto",
+            description="auto uses experiment YAML; else mocap / ekf_tf / sim_odom"),
         DeclareLaunchArgument(
-            "odom_topic", default_value="odom",
-            description="sim_odom 模式订阅的 odom 话题（相对 <ns>）"),
+            "odom_topic", default_value="auto",
+            description="auto uses experiment YAML; else odom topic (relative <ns>)"),
         DeclareLaunchArgument(
             "use_sim_time", default_value="false",
             description="true for Gazebo simulation, false for real robot"),
