@@ -534,6 +534,28 @@ ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.p
 定位过期、归位超时、READY 丢失或车间距过小都会中止并发布零速度。自动归位不提供
 避障，禁止在未清空场地时使用。
 
+#### 状态源与仿真模式（`state_source` / `use_sim_time` / `record_mode`）
+
+默认 `state_source:=mocap`（实车 + 动捕）。三种状态源都支持，同一组 launch 参数会同时
+下发给协调器、Leader、Follower 和记录器：
+
+```bash
+# 实车 + 动捕（默认）
+ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
+  state_source:=mocap use_sim_time:=false record_mode:=real
+
+# 仿真 + EKF（需要 map→<ns>_odom TF）
+ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
+  state_source:=ekf_tf use_sim_time:=true record_mode:=sim
+
+# 仿真 + Gazebo 原生 odom（无需 EKF/slam）
+ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.py \
+  state_source:=sim_odom use_sim_time:=true record_mode:=sim odom_topic:=odom
+```
+
+`follower_executable` 可选择 Follower 控制器（默认 `formation_control_node_6d_map_hpc_artstein`，
+可换成 `formation_control_node_6d_ltv_mpc`）；记录器的 `controller_node_name` 会自动跟随该值。
+
 #### 分阶段开关（`enable_leader_trajectory` / `enable_follower_control` / `enable_recording`）
 
 三个开关决定归位稳定后是否启动对应节点，默认值都在

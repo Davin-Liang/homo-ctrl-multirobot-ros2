@@ -6,9 +6,12 @@ import sys
 
 import rclpy
 from geometry_msgs.msg import PoseStamped, Twist, TwistStamped
+from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from rclpy.time import Time
 from std_msgs.msg import String
+import tf2_ros
 
 from experiment_sync import event_qos, format_abort, format_context
 from experiment_trial_core import (
@@ -113,6 +116,16 @@ class ExperimentTrialCoordinator(Node):
         self.trial_id = str(self.get_parameter("trial_id").value)
         self.leader_ns = self._namespace("leader_ns")
         self.follower_ns = self._namespace("follower_ns")
+        self.state_source = str(self.get_parameter("state_source").value)
+        if self.state_source not in ("mocap", "ekf_tf", "sim_odom"):
+            raise ValueError(
+                "state_source must be 'mocap', 'ekf_tf', or 'sim_odom'")
+        self.odom_topic = str(self.get_parameter("odom_topic").value)
+        self.tf_buffer = None
+        self.tf_listener = None
+        if self.state_source == "ekf_tf":
+            self.tf_buffer = tf2_ros.Buffer()
+            self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
         leader_target = self._target("leader")
         follower_target = self._target("follower")
         config = self._positioning_config()
@@ -178,6 +191,8 @@ class ExperimentTrialCoordinator(Node):
             "follower_start_y": 0.0,
             "follower_start_yaw": 0.0,
             "rate": 20.0,
+            "state_source": "mocap",
+            "odom_topic": "odom",
         }
         for name, value in vars(PositioningConfig()).items():
             defaults[name] = value
@@ -206,20 +221,71 @@ class ExperimentTrialCoordinator(Node):
         return self.get_clock().now().nanoseconds * 1e-9
 
     def _create_state_subscriptions(self, namespace, cache):
-        def pose_callback(message):
-            cache.pose = message
-            cache.pose_sec = self._now_sec()
+        if self.state_source == "mocap":
+            def pose_callback(message):
+                cache.pose = message
+                cache.pose_sec = self._now_sec()
 
-        def twist_callback(message):
-            cache.twist = message
-            cache.twist_sec = self._now_sec()
+            def twist_callback(message):
+                cache.twist = message
+                cache.twist_sec = self._now_sec()
+
+            self.create_subscription(
+                PoseStamped, f"{namespace}/mocap/pose", pose_callback,
+                qos_profile_sensor_data)
+            self.create_subscription(
+                TwistStamped, f"{namespace}/mocap/twist", twist_callback,
+                qos_profile_sensor_data)
+            return
+
+        topic = (self.odom_topic if self.state_source == "sim_odom"
+                 else "odometry/filtered")
+
+        def odom_callback(message):
+            pair = self._odom_to_pose_twist(namespace, message)
+            if pair is None:
+                return
+            pose, twist = pair
+            cache.pose = pose
+            cache.twist = twist
+            now = self._now_sec()
+            cache.pose_sec = now
+            cache.twist_sec = now
 
         self.create_subscription(
-            PoseStamped, f"{namespace}/mocap/pose", pose_callback,
-            qos_profile_sensor_data)
-        self.create_subscription(
-            TwistStamped, f"{namespace}/mocap/twist", twist_callback,
-            qos_profile_sensor_data)
+            Odometry, f"{namespace}/{topic}", odom_callback, 10)
+
+    def _odom_to_pose_twist(self, namespace, message):
+        """把 Odometry 转成 map 系 PoseStamped + body 系 TwistStamped。"""
+        pose = PoseStamped()
+        pose.header = message.header
+        twist = TwistStamped()
+        twist.header = message.header
+        twist.twist = message.twist.twist
+        if self.state_source == "sim_odom":
+            pose.pose = message.pose.pose
+            return pose, twist
+        odom_frame = namespace.lstrip("/") + "_odom"
+        try:
+            transform = self.tf_buffer.lookup_transform(
+                "map", odom_frame, Time())
+        except tf2_ros.TransformException:
+            return None
+        tf_x = transform.transform.translation.x
+        tf_y = transform.transform.translation.y
+        tf_yaw = _yaw(transform.transform.rotation)
+        ekf_x = message.pose.pose.position.x
+        ekf_y = message.pose.pose.position.y
+        yaw_odom = _yaw(message.pose.pose.orientation)
+        yaw = math.atan2(math.sin(tf_yaw + yaw_odom),
+                         math.cos(tf_yaw + yaw_odom))
+        pose.pose.position.x = (
+            tf_x + ekf_x * math.cos(tf_yaw) - ekf_y * math.sin(tf_yaw))
+        pose.pose.position.y = (
+            tf_y + ekf_x * math.sin(tf_yaw) + ekf_y * math.cos(tf_yaw))
+        pose.pose.orientation.z = math.sin(0.5 * yaw)
+        pose.pose.orientation.w = math.cos(0.5 * yaw)
+        return pose, twist
 
     def _ready_callback(self, field, message):
         if message.data != self.trial_id:

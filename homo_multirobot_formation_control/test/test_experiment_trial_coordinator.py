@@ -96,3 +96,61 @@ def test_default_real_trial_config_is_locked_and_complete():
         for axis in ("x", "y", "yaw"):
             assert f"{prefix}_start_{axis}" in parameters
     assert set(vars(module.PositioningConfig())) <= set(parameters)
+
+
+def _make_odometry():
+    from nav_msgs.msg import Odometry
+    message = Odometry()
+    message.pose.pose.position.x = 1.5
+    message.pose.pose.position.y = -0.25
+    message.pose.pose.orientation.z = math.sin(0.15)
+    message.pose.pose.orientation.w = math.cos(0.15)
+    message.twist.twist.linear.x = 0.2
+    message.twist.twist.linear.y = -0.1
+    message.twist.twist.angular.z = 0.3
+    return message
+
+
+class _IdentityTfBuffer:
+    def lookup_transform(self, *args, **kwargs):
+        return type("Transform", (), {
+            "transform": type("T", (), {
+                "translation": type("V", (), {"x": 0.0, "y": 0.0})(),
+                "rotation": type("Q", (), {
+                    "x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0})(),
+            })(),
+        })()
+
+
+class _MissingTfBuffer:
+    def lookup_transform(self, *args, **kwargs):
+        raise module.tf2_ros.TransformException("missing")
+
+
+def _coordinator_stub(state_source, tf_buffer=None):
+    from types import SimpleNamespace
+    return SimpleNamespace(state_source=state_source, tf_buffer=tf_buffer)
+
+
+def test_odom_to_pose_twist_sim_odom_uses_pose_directly():
+    node = _coordinator_stub("sim_odom")
+    pose, twist = module.ExperimentTrialCoordinator._odom_to_pose_twist(
+        node, "/robot2", _make_odometry())
+    assert pose.pose.position.x == pytest.approx(1.5)
+    assert pose.pose.position.y == pytest.approx(-0.25)
+    assert twist.twist.linear.x == pytest.approx(0.2)
+    assert twist.twist.angular.z == pytest.approx(0.3)
+
+
+def test_odom_to_pose_twist_ekf_tf_composes_identity_tf():
+    node = _coordinator_stub("ekf_tf", _IdentityTfBuffer())
+    pose, _ = module.ExperimentTrialCoordinator._odom_to_pose_twist(
+        node, "/robot2", _make_odometry())
+    assert pose.pose.position.x == pytest.approx(1.5)
+    assert pose.pose.position.y == pytest.approx(-0.25)
+
+
+def test_odom_to_pose_twist_ekf_tf_returns_none_when_tf_missing():
+    node = _coordinator_stub("ekf_tf", _MissingTfBuffer())
+    assert module.ExperimentTrialCoordinator._odom_to_pose_twist(
+        node, "/robot2", _make_odometry()) is None

@@ -15,6 +15,7 @@ from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 PACKAGE = "homo_multirobot_formation_control"
@@ -72,6 +73,12 @@ def _setup(context):
     trial_id = LaunchConfiguration("trial_id")
     leader_ns = LaunchConfiguration("leader_namespace")
     follower_ns = LaunchConfiguration("follower_namespace")
+    state_source = LaunchConfiguration("state_source")
+    odom_topic = LaunchConfiguration("odom_topic")
+    record_mode = LaunchConfiguration("record_mode")
+    follower_executable = LaunchConfiguration("follower_executable")
+    use_sim_time = ParameterValue(
+        LaunchConfiguration("use_sim_time"), value_type=bool)
 
     coordinator = Node(
         package=PACKAGE,
@@ -79,10 +86,12 @@ def _setup(context):
         name="experiment_trial_coordinator",
         output="screen",
         parameters=[experiment_config, {
-            "use_sim_time": False,
+            "use_sim_time": use_sim_time,
             "trial_id": trial_id,
             "leader_ns": leader_ns,
             "follower_ns": follower_ns,
+            "state_source": state_source,
+            "odom_topic": odom_topic,
             "enable_leader_trajectory": enable_leader,
             "enable_follower_control": enable_follower,
             "enable_recording": enable_recording,
@@ -95,9 +104,10 @@ def _setup(context):
         namespace=leader_ns,
         output="screen",
         parameters=[{
-            "use_sim_time": False,
-            "state_source": "mocap",
+            "use_sim_time": use_sim_time,
+            "state_source": state_source,
             "mocap_state_timeout": LaunchConfiguration("mocap_state_timeout"),
+            "sim_odom_topic": odom_topic,
             "radius": LaunchConfiguration("leader_radius"),
             "speed": LaunchConfiguration("leader_speed"),
             "heading": LaunchConfiguration("leader_heading"),
@@ -109,14 +119,15 @@ def _setup(context):
     )
     follower = Node(
         package=PACKAGE,
-        executable="formation_control_node_6d_map_hpc_artstein",
-        name="formation_control_node_6d_map_hpc_artstein",
+        executable=follower_executable,
+        name=follower_executable,
         namespace=follower_ns,
         output="screen",
         parameters=[controller_config, {
-            "use_sim_time": False,
-            "state_source": "mocap",
+            "use_sim_time": use_sim_time,
+            "state_source": state_source,
             "mocap_state_timeout": LaunchConfiguration("mocap_state_timeout"),
+            "odom_topic": odom_topic,
             "leader_ns": leader_ns,
             "follower_ns": follower_ns,
             "wait_for_experiment_start": True,
@@ -129,14 +140,14 @@ def _setup(context):
         name="trajectory_recorder",
         output="screen",
         parameters=[recorder_config, {
-            "use_sim_time": False,
-            "mode": "real",
-            "state_source": "mocap",
+            "use_sim_time": use_sim_time,
+            "mode": record_mode,
+            "state_source": state_source,
+            "odom_topic": odom_topic,
             "leader_ns": leader_ns,
             "follower_ns": follower_ns,
             "controller_node_name": (
-                "formation_control_node_6d_map_hpc_artstein"
-                if enable_follower else ""),
+                follower_executable if enable_follower else ""),
             "triggered_recording": True,
             "trial_id": trial_id,
             "duration": duration,
@@ -174,6 +185,22 @@ def generate_launch_description():
         DeclareLaunchArgument("trial_id", default_value="trial_01"),
         DeclareLaunchArgument("leader_namespace", default_value="/robot1"),
         DeclareLaunchArgument("follower_namespace", default_value="/robot2"),
+        DeclareLaunchArgument(
+            "state_source", default_value="mocap",
+            description="mocap / ekf_tf / sim_odom for all trial nodes"),
+        DeclareLaunchArgument(
+            "odom_topic", default_value="odom",
+            description="sim_odom 模式订阅的 odom 话题（相对 <ns>）"),
+        DeclareLaunchArgument(
+            "use_sim_time", default_value="false",
+            description="true for Gazebo simulation, false for real robot"),
+        DeclareLaunchArgument(
+            "record_mode", default_value="real",
+            description="recorder output subdirectory: sim or real"),
+        DeclareLaunchArgument(
+            "follower_executable",
+            default_value="formation_control_node_6d_map_hpc_artstein",
+            description="follower controller executable"),
         DeclareLaunchArgument(
             "enable_leader_trajectory", default_value="auto",
             description="auto uses experiment YAML; otherwise true or false"),
