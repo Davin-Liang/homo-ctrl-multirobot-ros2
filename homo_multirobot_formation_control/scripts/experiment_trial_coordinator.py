@@ -265,11 +265,18 @@ class ExperimentTrialCoordinator(Node):
         if self.state_source == "sim_odom":
             pose.pose = message.pose.pose
             return pose, twist
-        odom_frame = namespace.lstrip("/") + "_odom"
+        odom_frame = message.header.frame_id or (
+            namespace.lstrip("/") + "_odom")
+        if odom_frame == "map":
+            pose.pose = message.pose.pose
+            return pose, twist
         try:
             transform = self.tf_buffer.lookup_transform(
                 "map", odom_frame, Time())
-        except tf2_ros.TransformException:
+        except tf2_ros.TransformException as exc:
+            self.get_logger().warn(
+                f"{namespace}: TF map->{odom_frame} 不可用，状态未更新: {exc}",
+                throttle_duration_sec=2.0)
             return None
         tf_x = transform.transform.translation.x
         tf_y = transform.transform.translation.y
@@ -316,9 +323,26 @@ class ExperimentTrialCoordinator(Node):
             self.abort_pub.publish(self._string_message(
                 format_abort(self.trial_id, result.reason)))
 
+    def _report_state_health(self, now):
+        timeout = self.core.config.state_timeout
+        for name, cache in (("leader", self.leader_cache),
+                            ("follower", self.follower_cache)):
+            state = cache.state()
+            if state is None:
+                self.get_logger().warn(
+                    f"{name}: 尚未收到状态，等待 {self.state_source} 数据",
+                    throttle_duration_sec=2.0)
+            elif now - state.received_sec > timeout:
+                self.get_logger().warn(
+                    f"{name}: 状态过期 {now - state.received_sec:.2f}s"
+                    f"（阈值 {timeout:.2f}s）",
+                    throttle_duration_sec=1.0)
+
     def _tick(self):
+        now = self._now_sec()
+        self._report_state_health(now)
         result = self.core.tick(
-            self._now_sec(),
+            now,
             self.leader_cache.state(),
             self.follower_cache.state(),
             self.ready,

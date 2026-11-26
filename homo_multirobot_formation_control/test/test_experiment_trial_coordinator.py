@@ -129,7 +129,12 @@ class _MissingTfBuffer:
 
 def _coordinator_stub(state_source, tf_buffer=None):
     from types import SimpleNamespace
-    return SimpleNamespace(state_source=state_source, tf_buffer=tf_buffer)
+    logger = SimpleNamespace(warn=lambda *args, **kwargs: None)
+    return SimpleNamespace(
+        state_source=state_source,
+        tf_buffer=tf_buffer,
+        get_logger=lambda: logger,
+    )
 
 
 def test_odom_to_pose_twist_sim_odom_uses_pose_directly():
@@ -154,3 +159,33 @@ def test_odom_to_pose_twist_ekf_tf_returns_none_when_tf_missing():
     node = _coordinator_stub("ekf_tf", _MissingTfBuffer())
     assert module.ExperimentTrialCoordinator._odom_to_pose_twist(
         node, "/robot2", _make_odometry()) is None
+
+
+def test_odom_to_pose_twist_ekf_tf_uses_message_frame_id():
+    seen = {}
+
+    class _RecordingTfBuffer:
+        def lookup_transform(self, target, source, *args):
+            seen["source"] = source
+            return _IdentityTfBuffer().lookup_transform()
+
+    node = _coordinator_stub("ekf_tf", _RecordingTfBuffer())
+    message = _make_odometry()
+    message.header.frame_id = "robot2_map"
+    module.ExperimentTrialCoordinator._odom_to_pose_twist(
+        node, "/robot2", message)
+    assert seen["source"] == "robot2_map"
+
+
+def test_odom_to_pose_twist_ekf_tf_map_frame_skips_tf():
+    class _FailTfBuffer:
+        def lookup_transform(self, *args, **kwargs):
+            raise AssertionError("TF lookup should be skipped for map frame")
+
+    node = _coordinator_stub("ekf_tf", _FailTfBuffer())
+    message = _make_odometry()
+    message.header.frame_id = "map"
+    pose, _ = module.ExperimentTrialCoordinator._odom_to_pose_twist(
+        node, "/robot2", message)
+    assert pose.pose.position.x == pytest.approx(1.5)
+    assert pose.pose.position.y == pytest.approx(-0.25)
