@@ -313,7 +313,7 @@ def test_metadata_lists_individual_plot_files(tmp_path):
         trial_id='trial_01', mode='sim', controller='',
         ctrl_node_name='formation_control_node', duration=30.0,
         leader_ns='/robot1', follower_ns='/robot2', state_source='ekf_tf',
-        ideal_radius=1.0, ctrl_params={}, delay_params={},
+        odom_topic='odom', ideal_radius=1.0, ctrl_params={}, delay_params={},
     )
     recorder._yaml_scalar = module.TrajectoryRecorder._yaml_scalar
     recorder._write_yaml_mapping = module.TrajectoryRecorder._write_yaml_mapping.__get__(recorder)
@@ -509,3 +509,19 @@ def test_wait_for_controller_parameters_retries_after_request_error(monkeypatch)
         object(), client, "/robot2/controller/get_parameters", FakeLogger(),
         ["tau"]) == "response"
     assert len(client.request_names) == 2
+
+
+def test_sim_odom_state_source_is_supported():
+    assert "sim_odom" in module.VALID_STATE_SOURCES
+    assert module.validate_state_source("sim_odom") == "sim_odom"
+    assert module.recording_topics(
+        "/robot1", "/robot2", "sim_odom", "odom") == {
+            "leader_topic": "/robot1/odom",
+            "follower_topic": "/robot2/odom",
+        }
+
+
+def test_default_yaml_loads_with_odom_topic_default():
+    defaults = module.load_recorder_parameters(
+        PACKAGE_DIR / "config" / "record_trajectory.yaml")
+    assert defaults["odom_topic"] == "odom"

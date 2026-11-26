@@ -58,7 +58,7 @@ PARAMETER_VALUE_FIELDS = {
     9: 'string_array_value',
 }
 
-VALID_STATE_SOURCES = ('ekf_tf', 'mocap')
+VALID_STATE_SOURCES = ('ekf_tf', 'mocap', 'sim_odom')
 PLOT_FILENAMES = (
     'trajectory.png', 'distance.png', 'map_velocity.png', 'speed.png',
     'x.png', 'y.png', 'yaw.png',
@@ -76,6 +76,7 @@ RECORDER_PARAMETER_DEFAULTS = {
     'trial_id': 'trial_01',
     'controller': '',
     'state_source': 'ekf_tf',
+    'odom_topic': 'odom',
     'triggered_recording': False,
     'experiment_start_topic': '/experiment/start',
     'experiment_stop_topic': '/experiment/stop',
@@ -106,6 +107,7 @@ def load_recorder_parameters(path):
         raise ValueError(f'轨迹记录器配置 {path} 缺少 /**/ros__parameters 映射')
     parameters = dict(parameters)
     parameters.setdefault('state_source', 'ekf_tf')
+    parameters.setdefault('odom_topic', 'odom')
     if set(parameters) != set(RECORDER_PARAMETER_DEFAULTS):
         raise ValueError(f'轨迹记录器配置 {path} 的参数名必须与内置记录器参数一致')
     return parameters
@@ -157,7 +159,7 @@ def mocap_sample(pose, twist):
             twist.twist.angular.z)
 
 
-def recording_topics(leader_ns, follower_ns, state_source):
+def recording_topics(leader_ns, follower_ns, state_source, odom_topic='odom'):
     """返回写入元数据的实际状态话题。"""
     if state_source == 'mocap':
         return {
@@ -165,6 +167,11 @@ def recording_topics(leader_ns, follower_ns, state_source):
             'follower_topic': follower_ns + '/mocap/pose',
             'leader_twist_topic': leader_ns + '/mocap/twist',
             'follower_twist_topic': follower_ns + '/mocap/twist',
+        }
+    if state_source == 'sim_odom':
+        return {
+            'leader_topic': leader_ns + '/' + odom_topic,
+            'follower_topic': follower_ns + '/' + odom_topic,
         }
     return {
         'leader_topic': leader_ns + '/odometry/filtered',
@@ -301,6 +308,7 @@ class TrajectoryRecorder(Node):
         self.controller = self.get_parameter('controller').value
         self.state_source = validate_state_source(
             self.get_parameter('state_source').value)
+        self.odom_topic = str(self.get_parameter('odom_topic').value)
         self.triggered_recording = bool(
             self.get_parameter('triggered_recording').value)
         self.ready_rate = float(self.get_parameter('ready_rate').value)
@@ -350,6 +358,16 @@ class TrajectoryRecorder(Node):
                 Odometry, self.leader_ns + '/odometry/filtered', self.cb_leader, 10)
             self.sub2 = self.create_subscription(
                 Odometry, self.follower_ns + '/odometry/filtered', self.cb_follower, 10)
+        elif self.state_source == 'sim_odom':
+            # Gazebo 原生 odom：pose 直接当 map，不查 TF。
+            self.tf_buffer = None
+            self.tf_listener = None
+            self.sub1 = self.create_subscription(
+                Odometry, self.leader_ns + '/' + self.odom_topic,
+                self.cb_leader, 10)
+            self.sub2 = self.create_subscription(
+                Odometry, self.follower_ns + '/' + self.odom_topic,
+                self.cb_follower, 10)
         else:
             self.leader_mocap_pose = None
             self.leader_mocap_twist = None
@@ -620,9 +638,12 @@ class TrajectoryRecorder(Node):
     def _record(self, msg, ns, xl, yl, tl, vxl, vyl, vl, yawl, omegal):
         if self.done or (self.triggered_recording and not self.recording_active):
             return
-        pos = self._odom_to_map(ns, msg)
-        if pos is None:
-            return
+        if self.state_source == 'sim_odom':
+            pos = (msg.pose.pose.position.x, msg.pose.pose.position.y, 0.0)
+        else:
+            pos = self._odom_to_map(ns, msg)
+            if pos is None:
+                return
         now = time.time()
         if self.t0 is None:
             self.t0 = now
@@ -806,7 +827,8 @@ class TrajectoryRecorder(Node):
                 'follower_ns': self.follower_ns,
                 'state_source': self.state_source,
                 **recording_topics(
-                    self.leader_ns, self.follower_ns, self.state_source),
+                    self.leader_ns, self.follower_ns, self.state_source,
+                    self.odom_topic),
                 'coordinate_frame': 'map',
                 'ideal_radius_m': self.ideal_radius,
             },

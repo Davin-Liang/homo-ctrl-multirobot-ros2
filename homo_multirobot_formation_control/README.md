@@ -463,7 +463,8 @@ ros2 run homo_multirobot_formation_control record_trajectory.py \
 | `out_dir`       | 包内 robot_traj/ | 输出根目录                                           |
 | `trial_id`      | `trial_01`     | 重复实验编号                                         |
 | `controller`    | 控制器节点名     | 控制器标签，如 `original_4d_hpc`、`artstein_hpc` |
-| `state_source`  | `ekf_tf`         | `ekf_tf`：EKF 里程计经 TF 转 map；`mocap`：直接订阅 `/mocap/pose` 和 `/mocap/twist` |
+| `state_source`  | `ekf_tf`         | `ekf_tf`：EKF 里程计经 TF 转 map；`mocap`：直接订阅 `/mocap/pose` 和 `/mocap/twist`；`sim_odom`：直接订阅 `<ns>/<odom_topic>`（Gazebo 原生 odom） |
+| `odom_topic`    | `odom`           | `sim_odom` 模式订阅的 odom 话题（相对 `<ns>`） |
 
 `state_source:=mocap` 直接使用 `mocap_two_robots.launch.py` 适配器发布的 map 系状态；仅当
 Leader 和 Follower 都已收到 pose 与 twist 后，记录器才开始计时和写入样本。
