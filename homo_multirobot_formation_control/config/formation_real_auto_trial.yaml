@@ -24,7 +24,8 @@ experiment_trial_coordinator:
     # 控制器可执行文件名：默认 6D Map-HPC Artstein；
     # 可换 formation_control_node_6d_ltv_mpc 等。
     follower_executable: "formation_control_node_6d_map_hpc_artstein"
-    # 控制器参数 YAML（绝对路径）；留空则使用 launch 内置默认路径。
+    # 控制器参数 YAML：相对 package config/ 的文件名（推荐）或绝对路径；
+    # 留空则使用 launch 内置默认（formation_single_follower_6d_map_hpc_artstein.yaml）。
     controller_config: ""
 
     # ===== 录制 =====

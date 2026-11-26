@@ -66,9 +66,10 @@ def _setup(context):
     controller_config = _resolve_option(
         context, "controller_config", experiment, "")
     if not controller_config:
+        controller_config = "formation_single_follower_6d_map_hpc_artstein.yaml"
+    if not os.path.isabs(controller_config):
         controller_config = os.path.join(
-            SHARE, "config",
-            "formation_single_follower_6d_map_hpc_artstein.yaml")
+            SHARE, "config", controller_config)
     enable_leader = _resolve_switch(
         context, "enable_leader_trajectory", experiment)
     enable_follower = _resolve_switch(
