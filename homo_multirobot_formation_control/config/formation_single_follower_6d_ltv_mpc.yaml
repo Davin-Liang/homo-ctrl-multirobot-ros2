@@ -5,8 +5,10 @@
     follower_ns: "/robot2"
     # Gazebo 使用仿真时钟；动捕实物通常设为 false。
     use_sim_time: true
-    # 状态来源：ekf_tf（EKF + TF 转 map）或 mocap（直接订阅动捕 pose/twist）。
+    # 状态来源：ekf_tf（EKF + TF 转 map）/ mocap（动捕 pose/twist）/ sim_odom（Gazebo 原生 odom）。
     state_source: "ekf_tf"
+    # sim_odom 模式订阅的话题（相对 <ns>），默认 odom；pose 直接当 map，twist 按 body 系。
+    odom_topic: "odom"
     # 动捕状态超时后发布零速度并重置控制器的阈值（s）。
     mocap_state_timeout: 0.10
     # 自动实验模式：true 时等待统一 start 事件，等待期间不发布 cmd_vel。

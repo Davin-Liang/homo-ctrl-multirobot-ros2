@@ -24,6 +24,7 @@ FormationController6DLtvMpc::FormationController6DLtvMpc()
   leader_ns_ = declare_parameter("leader_ns", "/robot1");
   follower_ns_ = declare_parameter("follower_ns", "/robot2");
   state_source_ = declare_parameter("state_source", "ekf_tf");
+  odom_topic_ = declare_parameter("odom_topic", "odom");
   mocap_state_timeout_ = declare_parameter("mocap_state_timeout", 0.10);
   wait_for_experiment_start_ = declare_parameter("wait_for_experiment_start", false);
   trial_id_ = declare_parameter("trial_id", "trial_01");
@@ -75,8 +76,10 @@ FormationController6DLtvMpc::FormationController6DLtvMpc()
   const double max_linear_accel = declare_parameter("max_linear_accel", 0.6);
   const double max_angular_accel = declare_parameter("max_angular_accel", 1.0);
 
-  if (state_source_ != "ekf_tf" && state_source_ != "mocap") {
-    throw std::invalid_argument("6D LTV-MPC: state_source must be ekf_tf or mocap");
+  if (state_source_ != "ekf_tf" && state_source_ != "mocap" &&
+      state_source_ != "sim_odom") {
+    throw std::invalid_argument(
+        "6D LTV-MPC: state_source must be ekf_tf, mocap, or sim_odom");
   }
   if (control_rate_ <= 0.0 || horizon_ <= 0 || Td_ < 0.0 || tau_ <= 0.0 || tau_yaw_ <= 0.0) {
     throw std::invalid_argument("6D LTV-MPC: invalid control/MPC timing parameters");
@@ -121,6 +124,20 @@ FormationController6DLtvMpc::FormationController6DLtvMpc()
         });
     follower_sub_ = create_subscription<nav_msgs::msg::Odometry>(
         follower_ns_ + "/odometry/filtered", qos, [this](nav_msgs::msg::Odometry::SharedPtr m) {
+          follower_odom_ = m;
+          follower_ok_ = true;
+          follower_odom_stamp_ = m->header.stamp;
+        });
+  } else if (state_source_ == "sim_odom") {
+    // Gazebo 原生 odom：pose 已是 world/map 坐标，不查 TF；twist 按 body 系处理。
+    leader_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+        leader_ns_ + "/" + odom_topic_, qos, [this](nav_msgs::msg::Odometry::SharedPtr m) {
+          leader_odom_ = m;
+          leader_ok_ = true;
+          leader_odom_stamp_ = m->header.stamp;
+        });
+    follower_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+        follower_ns_ + "/" + odom_topic_, qos, [this](nav_msgs::msg::Odometry::SharedPtr m) {
           follower_odom_ = m;
           follower_ok_ = true;
           follower_odom_stamp_ = m->header.stamp;
@@ -219,6 +236,19 @@ bool FormationController6DLtvMpc::odom_to_state(const std::string& ns,
   }
 }
 
+bool FormationController6DLtvMpc::sim_odom_to_state(
+    const nav_msgs::msg::Odometry::SharedPtr& odom, State6D& state) {
+  if (!odom) return false;
+  state.x(0) = odom->pose.pose.position.x;
+  state.x(1) = odom->pose.pose.position.y;
+  state.x(2) = msg_yaw(odom->pose.pose.orientation);
+  state.x(3) = odom->twist.twist.linear.x;  // body 系
+  state.x(4) = odom->twist.twist.linear.y;  // body 系
+  state.x(5) = odom->twist.twist.angular.z;
+  state.v_map = body_to_map(state.x(2), Eigen::Vector2d(state.x(3), state.x(4)));
+  return true;
+}
+
 void FormationController6DLtvMpc::build_reference(const State6D& leader,
                                                   const Eigen::Vector2d& offset,
                                                   BodyLtvReference& ref) const {
@@ -271,6 +301,11 @@ void FormationController6DLtvMpc::timer_cb() {
   if (state_source_ == "ekf_tf") {
     if (!odom_to_state(leader_ns_, leader_odom_, leader) ||
         !odom_to_state(follower_ns_, follower_odom_, follower)) {
+      return;
+    }
+  } else if (state_source_ == "sim_odom") {
+    if (!sim_odom_to_state(leader_odom_, leader) ||
+        !sim_odom_to_state(follower_odom_, follower)) {
       return;
     }
   } else {

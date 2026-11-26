@@ -42,6 +42,8 @@ class FormationController6DLtvMpc : public rclcpp::Node {
   void timer_cb();
   bool odom_to_state(const std::string& ns, const nav_msgs::msg::Odometry::SharedPtr& odom,
                      State6D& state);
+  // Gazebo 原生 odom：pose 已是 world/map 坐标，不查 TF；twist 按 body 系处理。
+  bool sim_odom_to_state(const nav_msgs::msg::Odometry::SharedPtr& odom, State6D& state);
   void build_reference(const State6D& leader, const Eigen::Vector2d& offset,
                        formation_control::BodyLtvReference& ref) const;
   void reset_for_experiment_start();
@@ -54,6 +56,7 @@ class FormationController6DLtvMpc : public rclcpp::Node {
   // 节点/状态来源参数。
   std::string leader_ns_, follower_ns_;
   std::string state_source_;
+  std::string odom_topic_ = "odom";  // sim_odom 模式订阅的话题（相对 <ns>）
   double mocap_state_timeout_ = 0.10;
   bool wait_for_experiment_start_ = false;
   std::string trial_id_ = "trial_01";

@@ -209,7 +209,8 @@ OSQP 迭代次数，`scale<1` 表示三轮轮速保护进行了等比例缩放�
 | 常用命令行参数 | 默认值 | 作用 |
 | --- | ---: | --- |
 | `leader_ns` / `follower_ns` | `/robot1` / `/robot2` | Leader 与 Follower 命名空间 |
-| `state_source` / `mocap_state_timeout` | `ekf_tf` / 0.10 | 状态来源与动捕状态超时急停阈值（s） |
+| `state_source` / `mocap_state_timeout` | `ekf_tf` / 0.10 | 状态来源（`ekf_tf`/`mocap`/`sim_odom`）与动捕超时（s） |
+| `odom_topic` | `odom` | `sim_odom` 模式订阅的 odom 话题（相对 `<ns>`） |
 | `radius` / `m_p` / `tol` | 1.0 / 4 / 0.1 | map 系编队半径、候选点数与切换迟滞 |
 | `control_rate` / `horizon` | 20.0 / 20 | 控制频率（Hz）与 MPC 预测步数 |
 | `tau` / `tau_yaw` / `Td` | 0.43 / 0.43 / 0.35 | body 系平移/偏航时间常数与纯输入延迟（s） |
