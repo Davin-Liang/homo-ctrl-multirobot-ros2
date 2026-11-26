@@ -90,10 +90,8 @@ def _setup(context):
     if state_source not in ("mocap", "ekf_tf", "sim_odom"):
         raise RuntimeError(
             "state_source must be mocap, ekf_tf, or sim_odom")
-    use_sim_time = (
-        LaunchConfiguration("use_sim_time").perform(context).strip().lower()
-        in ("true", "1", "yes"))
-    record_mode = LaunchConfiguration("record_mode").perform(context).strip()
+    use_sim_time = _resolve_switch(context, "use_sim_time", experiment)
+    record_mode = _resolve_option(context, "record_mode", experiment, "auto")
     if record_mode == "auto":
         record_mode = "sim" if use_sim_time else "real"
     if record_mode not in ("sim", "real"):
@@ -214,8 +212,8 @@ def generate_launch_description():
             "odom_topic", default_value="auto",
             description="auto uses experiment YAML; else odom topic (relative <ns>)"),
         DeclareLaunchArgument(
-            "use_sim_time", default_value="false",
-            description="true for Gazebo simulation, false for real robot"),
+            "use_sim_time", default_value="auto",
+            description="auto uses experiment YAML; else true (sim) / false (real)"),
         DeclareLaunchArgument(
             "record_mode", default_value="auto",
             description="auto follows use_sim_time; else sim or real"),

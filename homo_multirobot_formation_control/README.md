@@ -553,7 +553,8 @@ ros2 launch homo_multirobot_formation_control formation_real_auto_trial.launch.p
   state_source:=sim_odom use_sim_time:=true odom_topic:=odom
 ```
 
-`record_mode` 默认 `auto`，跟随 `use_sim_time`：`true` → 记录到 `robot_traj/sim/`，
+`use_sim_time` 与 `record_mode` 也可写在实验 YAML 中（launch 参数默认 `auto` 时采用 YAML 值，
+命令行可覆盖）。`record_mode` 为 `auto` 时跟随 `use_sim_time`：`true` → 记录到 `robot_traj/sim/`，
 `false` → `robot_traj/real/`；也可显式传 `record_mode:=sim` / `record_mode:=real` 覆盖。
 
 `follower_executable` 可选择 Follower 控制器（默认 `formation_control_node_6d_map_hpc_artstein`，

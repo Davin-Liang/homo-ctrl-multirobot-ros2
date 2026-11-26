@@ -17,6 +17,11 @@ experiment_trial_coordinator:
     follower_executable: "formation_control_node_6d_map_hpc_artstein"
     # Follower 控制器参数 YAML（绝对路径）；留空则使用 launch 内置默认路径。
     controller_config: ""
+    # 是否使用仿真时钟；true 仿真（sim_odom/仿真 ekf_tf），false 实车。
+    # launch 参数 use_sim_time 默认 auto，即采用此处的值；命令行可覆盖。
+    use_sim_time: false
+    # 录制输出子目录：auto 跟随 use_sim_time（true→sim，false→real）；也可写 sim / real。
+    record_mode: "auto"
 
     # 是否在归位完成后启动 Leader 圆轨迹；false 时 Leader 保持停止。
     enable_leader_trajectory: true
