@@ -55,8 +55,8 @@ def test_context_round_trip_is_deterministic_and_validated():
         sync.parse_context('{"target_initial_poses": {}}')
 
 
-def test_event_qos_is_reliable_transient_local():
+def test_event_qos_is_reliable_volatile():
     qos = sync.event_qos()
     assert qos.depth == 1
     assert qos.reliability is ReliabilityPolicy.RELIABLE
-    assert qos.durability is DurabilityPolicy.TRANSIENT_LOCAL
+    assert qos.durability is DurabilityPolicy.VOLATILE

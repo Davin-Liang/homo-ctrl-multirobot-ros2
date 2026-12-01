@@ -6,10 +6,12 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 
 def event_qos() -> QoSProfile:
+    # VOLATILE：避免上一次实验残留/重启的节点收到陈旧的 START/STOP/ABORT。
+    # 自动实验由 READY 握手保证所有节点在 START 之前已就绪。
     return QoSProfile(
         depth=1,
         reliability=ReliabilityPolicy.RELIABLE,
-        durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        durability=DurabilityPolicy.VOLATILE,
     )
 
 

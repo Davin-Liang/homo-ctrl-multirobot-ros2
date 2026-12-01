@@ -170,7 +170,7 @@ FormationController6DLtvMpc::FormationController6DLtvMpc()
   cmd_pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
 
   if (wait_for_experiment_start_) {
-    const auto event_qos = rclcpp::QoS(1).reliable().transient_local();
+    const auto event_qos = rclcpp::QoS(1).reliable();
     follower_ready_pub_ = create_publisher<std_msgs::msg::String>(experiment_ready_topic, event_qos);
     experiment_start_sub_ = create_subscription<std_msgs::msg::String>(
         experiment_start_topic, event_qos, [this](std_msgs::msg::String::SharedPtr message) {

@@ -381,10 +381,18 @@ class TrajectoryRecorder(Node):
         follower_short = self.follower_ns.lstrip('/')
         self.leader_label = f'Leader ({leader_short})'
         self.follower_label = f'Follower ({follower_short})'
-        self.get_logger().info(
-            f'记录中... leader={self.leader_ns} follower={self.follower_ns} '
-            f'时长={self.duration:.0f}s 模式={self.mode} 状态源={self.state_source} 标签={self.tag or "无"}'
-            + (f' 理想半径={self.ideal_radius:.1f}m' if self.ideal_radius > 0 else ''))
+        summary = (
+            f'leader={self.leader_ns} follower={self.follower_ns} '
+            f'时长={self.duration:.0f}s 模式={self.mode} '
+            f'状态源={self.state_source} 标签={self.tag or "无"}'
+            + (f' 理想半径={self.ideal_radius:.1f}m'
+               if self.ideal_radius > 0 else ''))
+        if self.triggered_recording:
+            self.get_logger().info(
+                f'已就绪，等待 /experiment/start'
+                f'（trial_id={self.experiment_gate.trial_id}）: {summary}')
+        else:
+            self.get_logger().info(f'记录中... {summary}')
 
     def _clear_samples(self):
         self.t1_x = []; self.t1_y = []; self.t1_t = []
@@ -455,6 +463,8 @@ class TrajectoryRecorder(Node):
         self.done = False
         self.experiment_status = 'running'
         self.started_at = datetime.now().isoformat()
+        self.get_logger().info(
+            f'收到 start，开始记录（时长 {self.duration:.0f}s）')
 
     def handle_stop(self, message):
         if not self.experiment_gate.accept_stop(message.data) or self.done:

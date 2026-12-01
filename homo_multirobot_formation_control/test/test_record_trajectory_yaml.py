@@ -39,6 +39,7 @@ def test_triggered_recording_requires_context_and_matching_start(monkeypatch):
         recording_active=False,
         done=False,
         t0=None,
+        duration=30.0,
         _clear_samples=lambda: cleared.append(True),
         get_logger=lambda: FakeLogger(),
     )
