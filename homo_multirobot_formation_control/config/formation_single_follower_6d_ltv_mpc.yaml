@@ -82,7 +82,7 @@
     use_motor_delay: true
     # 延迟节点一阶滞后时间常数与纯传输时延（s），应与 tau/Td 保持一致。
     motor_tau: 0.43
-    transport_delay: 0.35
+    transport_delay: 0.35 # 0.35
     # 延迟节点的线/角加速度限制。
     delay_max_accel: 0.6
     delay_max_angular_accel: 1.0

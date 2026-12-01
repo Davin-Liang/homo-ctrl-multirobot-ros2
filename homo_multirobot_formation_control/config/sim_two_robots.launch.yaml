@@ -14,13 +14,13 @@ launch_defaults:
   robot2_namespace: /robot2
   robot1_prefix: robot1_
   robot2_prefix: robot2_
-  robot1_x: 0.0
+  robot1_x: 1.0
   robot1_y: 0.0
   robot1_z: 0.0
   robot1_yaw: 0.0
-  robot2_x: 1.0
+  robot2_x: -2.0
   robot2_y: 0.0
   robot2_z: 0.0
   robot2_yaw: 0.0
   publish_world_tf: false
-  use_rviz: true
+  use_rviz: false

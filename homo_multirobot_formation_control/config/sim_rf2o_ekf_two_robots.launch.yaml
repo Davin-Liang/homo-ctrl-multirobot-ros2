@@ -11,11 +11,11 @@ launch_defaults:
   robot2_namespace: /robot2
   robot1_prefix: robot1_
   robot2_prefix: robot2_
-  x1: -3.0
+  x1: 1.0
   y1: 0.0
   robot1_z: 0.0
   yaw1: 0.0
-  x2: 3.0
+  x2: -1.0
   y2: 0.0
   robot2_z: 0.0
   yaw2: 0.0

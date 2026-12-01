@@ -62,7 +62,7 @@
     #   forward    —— 只用 forward_prediction_horizon
     #   td         —— 只用 Td
     #   td_forward —— Td + forward_prediction_horizon
-    leader_prediction_horizon_mode: "auto"
+    leader_prediction_horizon_mode: "td_forward"
     # 全向轮滚动半径（m）。
     wheel_radius: 0.03
     # 机器人中心到车轮距离（m）。

@@ -27,9 +27,9 @@ launch_defaults:
 
   # ---- 圆轨迹几何 ----
   # 圆半径（m）。
-  radius: 2.0
+  radius: 0.6
   # 沿圆切向的参考线速度（m/s）。
-  speed: 0.2
+  speed: 0.25
   # 固定航向（度）；仅 heading_mode=fixed 时生效。
   heading: 0.0
   # 航向模式：fixed（固定 map 系朝向）或 tangent（沿圆切线）。

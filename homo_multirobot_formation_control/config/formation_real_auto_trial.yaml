@@ -14,19 +14,21 @@ experiment_trial_coordinator:
     # ===== 状态源与时钟 =====
     # 状态源：mocap（动捕）/ ekf_tf（EKF+TF）/ sim_odom（Gazebo 原生 odom）。
     # launch 参数 state_source 默认 auto，采用此处值；命令行可覆盖。
-    state_source: "mocap"
+    state_source: "sim_odom"
     # sim_odom 模式订阅的 odom 话题（相对 <ns>）。
     odom_topic: "odom"
     # 是否使用仿真时钟；true 仿真（sim_odom / 仿真 ekf_tf），false 实车。
-    use_sim_time: false
+    use_sim_time: true
 
     # ===== Follower 控制算法 =====
     # 控制器可执行文件名：默认 6D Map-HPC Artstein；
-    # 可换 formation_control_node_6d_ltv_mpc 等。
+    # formation_control_node_6d_ltv_mpc
+    # formation_control_node_6d_map_hpc_artstein
     follower_executable: "formation_control_node_6d_map_hpc_artstein"
-    # 控制器参数 YAML：相对 package config/ 的文件名（推荐）或绝对路径；
-    # 留空则使用 launch 内置默认（formation_single_follower_6d_map_hpc_artstein.yaml）。
-    controller_config: ""
+    # 控制器参数 YAML（绝对路径）；留空则使用 launch 内置默认路径。
+    # formation_single_follower_6d_map_hpc_artstein.yaml
+    # formation_single_follower_6d_ltv_mpc.yaml
+    controller_config: "formation_single_follower_6d_map_hpc_artstein.yaml"
 
     # ===== 录制 =====
     # 输出子目录：auto 跟随 use_sim_time（true→sim，false→real）；也可写 sim / real。
@@ -35,7 +37,7 @@ experiment_trial_coordinator:
     # ===== 电机延迟模拟（仿真用）=====
     # 是否启动 sim_motor_delay；true 时 Follower 控制器输出 cmd_vel_raw，
     # 经延迟节点（一阶滞后 + 纯传输延迟）转发到 cmd_vel。归位阶段延迟节点不发布。
-    use_motor_delay: false
+    use_motor_delay: true
     # 一阶滞后时间常数（s）与纯传输延迟（s），应与控制器 tau/Td 一致。
     motor_tau: 0.43
     transport_delay: 0.35
