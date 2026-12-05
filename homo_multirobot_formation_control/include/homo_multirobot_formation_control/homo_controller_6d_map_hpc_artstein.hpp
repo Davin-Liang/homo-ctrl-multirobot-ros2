@@ -130,12 +130,16 @@ private:
   {
     if (error.norm() < 1e-14) return Eigen::Vector3d::Zero();
     double low = -1.0, high = 1.0;
+    const Eigen::VectorXd e6 = error;          // hnorm_nd 形参是 VectorXd
+    const double nx = hnorm_nd(e6, gd_, p_);   // 与 hnorm_nd.hpp 同一套二分
     auto value = [this, &error](double s) { Eigen::VectorXd z = (-gd_ * s).exp() * error; return z.dot(p_ * z); };
     while (value(low) < 1.0) low *= 2.0;
     while (value(high) > 1.0) high *= 2.0;
     for (int i = 0; i < 40; ++i) { double mid = 0.5 * (low + high); if (value(mid) > 1.0) low = mid; else high = mid; }
     double c = std::clamp(std::exp(0.5 * (low + high)), c_min_, 1.0);
-    return std::pow(c, 1.0 + nu_) * k_ * (gd_ * (1.0 - std::log(c))).exp() * error;
+    // return std::pow(c, 1.0 + nu_) * k_ * (gd_ * (1.0 - std::log(c))).exp() * error;
+    return std::pow(nx, 1.0 + nu_) * k_ * (gd_ * (1-std::log(nx))).exp() * error;
+    // return std::pow(std::exp(0.5 * (low + high)), 1.0 + nu_) * k_ * (gd_ * (1-std::log(std::exp(0.5 * (low + high))))).exp() * error;
   }
   std::vector<Eigen::Vector2d> offsets_; int target_index_ = -1;
   double mass_, inertia_, c_min_, period_, initial_min_lambda_, switch_min_lambda_,

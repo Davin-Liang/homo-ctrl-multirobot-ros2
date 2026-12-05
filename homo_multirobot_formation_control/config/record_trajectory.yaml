@@ -5,7 +5,7 @@
     duration: 45.0
     out_dir: ""
     radius: 1.0
-    mode: "sim"
+    mode: "real"
     tag: "ltv_mpc"
     # 控制器节点名：用于读取参数并写入 metadata.yaml；可直接取消下列任一行的注释。
     # 原版 4D: "formation_control_node"
@@ -14,12 +14,12 @@
     # 6D Artstein Disc: "formation_control_node_6d_artstein_disc"
     # formation_control_node_6d_delay_mpc 
     # formation_control_node_6d_ltv_mpc
-    controller_node_name: "formation_control_node_6d_ltv_mpc"
+    controller_node_name: "formation_control_node_6d_map_hpc_artstein"
     trial_id: "trial_01"
     controller: "6d_ltv_mpc"
     # ekf_tf 
     # mocap
-    state_source: "ekf_tf"
+    state_source: "mocap"
     triggered_recording: false
     experiment_start_topic: "/experiment/start"
     experiment_stop_topic: "/experiment/stop"
