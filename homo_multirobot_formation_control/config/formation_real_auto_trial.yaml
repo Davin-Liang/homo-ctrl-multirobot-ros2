@@ -2,7 +2,7 @@ experiment_trial_coordinator:
   ros__parameters:
     # ===== 实验标识 =====
     # 安全锁：确认下方六个目标位姿正确后才可改为 true。
-    targets_configured: false
+    targets_configured: true
     # 本轮实验编号，写入同步事件与元数据；不进入输出目录名。
     trial_id: "trial_01"
 
@@ -37,7 +37,7 @@ experiment_trial_coordinator:
     # ===== 电机延迟模拟（仿真用）=====
     # 是否启动 sim_motor_delay；true 时 Follower 控制器输出 cmd_vel_raw，
     # 经延迟节点（一阶滞后 + 纯传输延迟）转发到 cmd_vel。归位阶段延迟节点不发布。
-    use_motor_delay: true
+    use_motor_delay: false
     # 一阶滞后时间常数（s）与纯传输延迟（s），应与控制器 tau/Td 一致。
     motor_tau: 0.43
     transport_delay: 0.35

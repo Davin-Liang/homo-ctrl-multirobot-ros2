@@ -142,9 +142,11 @@ public:
       double nx = hnorm(e, Gd_, P_);
       double c = std::clamp(nx, hpc_c_min_, 1.0);
       double log_c  = std::log(c);
-      Mat4d  expm_g = (Gd_ * (1.0 - log_c)).exp();
+      Mat4d  expm_g = (Gd_ * (-log_c)).exp(); // (1.0 - log_c)
       Vec4d  warped_e = expm_g * e;
-      u2 = std::pow(c, 1.0 + nu_) * (k_lin_ * warped_e);
+      // u2 = std::pow(c, 1.0 + nu_) * (k_lin_ * warped_e);
+      // 广义齐次反馈控制律：u_h(x) = ||x||_d^(1+μ) K_lin d(-ln||x||_d) x
+      u2 = std::pow(nx, 1.0 + nu_) * k_lin_ * (Gd_ * (-std::log(nx))).exp() * e;
 
       static int dbg_cnt_4d = 0;
       if (++dbg_cnt_4d % 20 == 0) {

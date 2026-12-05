@@ -49,14 +49,14 @@
     # 执行器纯滞后时间（s）。
     Td: 0.35
     # 是否启用 Artstein 输入延迟补偿；false 时跳过命令历史积分与 Td 外推。
-    enable_artstein_compensation: true
+    enable_artstein_compensation: false
     # 额外前向预测时域（s）；小于等于 0 时沿用 max(tau, tau_yaw)。
     forward_prediction_horizon: 0.3
     # 是否启用 tau/tau_yaw 前向预测；false 时仍保留 Artstein Td 延迟补偿。
-    enable_forward_prediction: true
+    enable_forward_prediction: false
     # 是否外推 Leader 参考位姿；false 时直接用当前实测 Leader 位姿作为
     # Follower 参考，Follower 自身的 Artstein 补偿与前向预测不受影响。
-    enable_leader_prediction: true
+    enable_leader_prediction: false
     # Leader 常速度外推时长选择：
     #   auto       —— 按 enable_artstein_compensation / enable_forward_prediction 叠加（原行为）
     #   forward    —— 只用 forward_prediction_horizon
@@ -86,7 +86,7 @@
     # Leader 命令速度增量低通时间常数（s）；0 表示关闭低通。
     leader_cmd_delta_lpf_tau: 0.10
     # 是否启用仿真电机延迟。
-    use_motor_delay: true
+    use_motor_delay: false
     # 电机一阶滞后时间常数（s）。
     motor_tau: 0.43
     # 传输延迟（s）。
