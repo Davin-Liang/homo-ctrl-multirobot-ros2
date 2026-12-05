@@ -1,0 +1,60 @@
+schema_version: 1
+trial_id: "trial_01"
+mode: "sim"
+controller: "6d_ltv_mpc"
+recording:
+  duration_s: 45.0
+  leader_ns: "/robot1"
+  follower_ns: "/robot2"
+  state_source: "sim_odom"
+  leader_topic: "/robot1/odom"
+  follower_topic: "/robot2/odom"
+  coordinate_frame: "map"
+  ideal_radius_m: 1.0
+controller_parameters:
+delay_parameters:
+  motor_tau: 0.43
+  transport_delay: 0.35
+  max_accel: 0.6
+  rate: 100.0
+target_index: null
+desired_follower_x: null
+desired_follower_y: null
+experiment:
+  status: "completed"
+  trial_id: "trial_01"
+  target_initial_poses:
+    follower:
+      x: -2.441
+      y: -0.112
+      yaw: 0.0
+    leader:
+      x: 0.367
+      y: -0.112
+      yaw: 0.0
+  measured_initial_poses:
+    follower:
+      x: -2.4401605890110667
+      y: -0.11178681633617842
+      yaw: 1.5702875043428798e-09
+    leader:
+      x: 0.3682303441764171
+      y: -0.11178230839967285
+      yaw: 6.538288738310349e-10
+  initial_pose_errors:
+    follower:
+      position_m: 0.0008660589372912859
+      yaw_rad: 1.5702875043428798e-09
+    leader:
+      position_m: 0.0012494544510691312
+      yaw_rad: 6.538288738310349e-10
+  ready_at: "2026-11-26T19:23:17.442865"
+  started_at: "2026-11-26T19:23:17.745012"
+  stopped_at: "2026-11-26T19:24:02.890007"
+  saved_at: "2026-11-26T19:24:02.890050"
+  positioning_duration_s: 15.0
+  stable_duration_s: 1.0
+  abort_reason: null
+files:
+  csv: "raw.csv"
+  plots: ["trajectory.png", "distance.png", "map_velocity.png", "speed.png", "x.png", "y.png", "yaw.png"]

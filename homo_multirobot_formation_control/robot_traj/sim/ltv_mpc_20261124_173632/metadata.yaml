@@ -1,0 +1,92 @@
+schema_version: 1
+trial_id: "trial_01"
+mode: "sim"
+controller: "6d_ltv_mpc"
+recording:
+  duration_s: 45.0
+  leader_ns: "/robot1"
+  follower_ns: "/robot2"
+  state_source: "ekf_tf"
+  leader_topic: "/robot1/odometry/filtered"
+  follower_topic: "/robot2/odometry/filtered"
+  coordinate_frame: "map"
+  ideal_radius_m: 1.0
+controller_parameters:
+  Td: 0.35
+  base_radius: 0.11
+  control_rate: 20.0
+  enforce_command_slew: false
+  experiment_abort_topic: "/experiment/abort"
+  experiment_ready_topic: "/experiment/follower_ready"
+  experiment_start_topic: "/experiment/start"
+  experiment_stop_topic: "/experiment/stop"
+  follower_ns: "/robot2"
+  horizon: 20
+  leader_ns: "/robot1"
+  m_p: 4
+  max_angular_accel: 1.0
+  max_angular_vel: 0.8
+  max_linear_accel: 0.6
+  max_linear_vel: 0.45
+  min_cmd_vel: 0.07
+  mocap_state_timeout: 0.1
+  osqp_eps_abs: 1e-05
+  osqp_eps_rel: 1e-05
+  osqp_max_iter: 4000
+  q_omega: 10.0
+  q_pos: 4.0
+  q_vel: 2.0
+  q_yaw: 80.0
+  qf_omega: 40.0
+  qf_pos: 20.0
+  qf_vel: 8.0
+  qf_yaw: 400.0
+  qos_overrides./clock.subscription.depth: 1
+  qos_overrides./clock.subscription.durability: "volatile"
+  qos_overrides./clock.subscription.history: "keep_last"
+  qos_overrides./clock.subscription.reliability: "best_effort"
+  qos_overrides./parameter_events.publisher.depth: 1000
+  qos_overrides./parameter_events.publisher.durability: "volatile"
+  qos_overrides./parameter_events.publisher.history: "keep_last"
+  qos_overrides./parameter_events.publisher.reliability: "reliable"
+  r_linear: 0.1
+  r_omega: 0.1
+  r_slew_linear: 0.2
+  r_slew_omega: 0.2
+  radius: 1.0
+  ready_rate: 2.0
+  slew_linear: 2.0
+  slew_omega: 1.6
+  state_source: "ekf_tf"
+  tau: 0.43
+  tau_yaw: 0.43
+  tol: 0.1
+  trial_id: "trial_01"
+  use_sim_time: true
+  wait_for_experiment_start: false
+  wheel_max_omega: 20.0
+  wheel_radius: 0.03
+delay_parameters:
+  motor_tau: 0.43
+  transport_delay: 0.35
+  max_accel: 0.6
+  rate: 100.0
+target_index: null
+desired_follower_x: null
+desired_follower_y: null
+experiment:
+  status: "legacy"
+  trial_id: "trial_01"
+  target_initial_poses:
+  measured_initial_poses:
+  initial_pose_errors:
+  ready_at: null
+  started_at: null
+  stopped_at: null
+  saved_at: null
+  positioning_duration_s: null
+  stable_duration_s: null
+  abort_reason: null
+files:
+  csv: "raw.csv"
+  plots: ["trajectory.png", "distance.png", "map_velocity.png", "speed.png", "x.png", "y.png", "yaw.png"]
