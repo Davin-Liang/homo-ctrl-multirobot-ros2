@@ -14,7 +14,7 @@
     # 6D Artstein Disc: "formation_control_node_6d_artstein_disc"
     # formation_control_node_6d_delay_mpc 
     # formation_control_node_6d_ltv_mpc
-    controller_node_name: "formation_control_node_6d_map_hpc_artstein"
+    controller_node_name: "formation_control_node_6d_ltv_mpc"
     trial_id: "trial_01"
     controller: "6d_ltv_mpc"
     # ekf_tf 

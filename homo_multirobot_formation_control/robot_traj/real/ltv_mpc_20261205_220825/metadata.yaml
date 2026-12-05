@@ -1,0 +1,110 @@
+schema_version: 1
+trial_id: "trial_01"
+mode: "real"
+controller: "6d_ltv_mpc"
+recording:
+  duration_s: 45.0
+  leader_ns: "/robot1"
+  follower_ns: "/robot2"
+  state_source: "mocap"
+  leader_topic: "/robot1/mocap/pose"
+  follower_topic: "/robot2/mocap/pose"
+  leader_twist_topic: "/robot1/mocap/twist"
+  follower_twist_topic: "/robot2/mocap/twist"
+  coordinate_frame: "map"
+  ideal_radius_m: 1.0
+controller_parameters:
+  Td: 0.35
+  base_radius: 0.11
+  control_rate: 20.0
+  enable_input_delay: true
+  enforce_command_slew: false
+  experiment_abort_topic: "/experiment/abort"
+  experiment_ready_topic: "/experiment/follower_ready"
+  experiment_start_topic: "/experiment/start"
+  experiment_stop_topic: "/experiment/stop"
+  follower_ns: "/robot2"
+  horizon: 15
+  leader_ns: "/robot1"
+  m_p: 4
+  max_angular_accel: 1.0
+  max_angular_vel: 0.8
+  max_linear_accel: 0.6
+  max_linear_vel: 0.45
+  min_cmd_vel: 0.07
+  mocap_state_timeout: 0.15
+  odom_topic: "odom"
+  osqp_eps_abs: 1e-05
+  osqp_eps_rel: 1e-05
+  osqp_max_iter: 4000
+  q_omega: 10.0
+  q_pos: 4.0
+  q_vel: 2.0
+  q_yaw: 80.0
+  qf_omega: 40.0
+  qf_pos: 20.0
+  qf_vel: 8.0
+  qf_yaw: 400.0
+  qos_overrides./parameter_events.publisher.depth: 1000
+  qos_overrides./parameter_events.publisher.durability: "volatile"
+  qos_overrides./parameter_events.publisher.history: "keep_last"
+  qos_overrides./parameter_events.publisher.reliability: "reliable"
+  r_linear: 0.1
+  r_omega: 0.1
+  r_slew_linear: 0.2
+  r_slew_omega: 0.2
+  radius: 1.0
+  ready_rate: 2.0
+  slew_linear: 2.0
+  slew_omega: 1.6
+  state_source: "mocap"
+  tau: 0.43
+  tau_yaw: 0.43
+  tol: 0.1
+  trial_id: "trial_01"
+  use_sim_time: false
+  wait_for_experiment_start: true
+  wheel_max_omega: 20.0
+  wheel_radius: 0.03
+delay_parameters:
+target_index: null
+desired_follower_x: null
+desired_follower_y: null
+experiment:
+  status: "completed"
+  trial_id: "trial_01"
+  target_initial_poses:
+    follower:
+      x: -2.441
+      y: -0.112
+      yaw: 0.0
+    leader:
+      x: 0.367
+      y: -0.112
+      yaw: 0.0
+  measured_initial_poses:
+    follower:
+      x: -2.4573559761047363
+      y: -0.1138196736574173
+      yaw: 0.010515686212607851
+    leader:
+      x: 0.37834063172340393
+      y: -0.10853511840105057
+      yaw: -0.022556801138169366
+  initial_pose_errors:
+    follower:
+      position_m: 0.01645688811890661
+      yaw_rad: 0.010515686212607851
+    leader:
+      position_m: 0.011858133596001276
+      yaw_rad: 0.022556801138169366
+  ready_at: "2026-12-05T22:07:40.574333"
+  started_at: "2026-12-05T22:07:40.682785"
+  stopped_at: "2026-12-05T22:08:25.683139"
+  saved_at: "2026-12-05T22:08:25.683151"
+  positioning_duration_s: 32.500079870224
+  stable_duration_s: 1.0
+  abort_reason: null
+files:
+  csv: "raw.csv"
+  plots: ["trajectory.png", "distance.png", "map_velocity.png", "speed.png", "x.png", "y.png", "yaw.png"]
