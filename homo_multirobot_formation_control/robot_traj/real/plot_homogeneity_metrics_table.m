@@ -6,16 +6,16 @@ script_dir = fileparts(mfilename('fullpath'));
 
 nu_values = [-1.0, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1];
 trial_groups = {
-    {'6d_map_hpc_artstein(homo)_20261209_111202', '6d_map_hpc_artstein(homo)_20261209_111426', '6d_map_hpc_artstein(homo)_20261209_111822'};
-    {'6d_map_hpc_artstein(nu0.9)_20261208_115342', '6d_map_hpc_artstein(nu0.9)_20261208_115132', '6d_map_hpc_artstein(nu0.9)_20261208_114958'};
-    {'6d_map_hpc_artstein(nu0.8)_20261208_120209', '6d_map_hpc_artstein(nu0.8)_20261208_115946', '6d_map_hpc_artstein(nu0.8)_20261208_115821'};
-    {'6d_map_hpc_artstein(nu0.7)_20261208_142100', '6d_map_hpc_artstein(nu0.7)_20261208_141847', '6d_map_hpc_artstein(nu0.7)_20261208_141704'};
-    {'6d_map_hpc_artstein(nu0.6)_20261208_142712', '6d_map_hpc_artstein(nu0.6)_20261208_142519', '6d_map_hpc_artstein(nu0.6)_20261208_142330'};
-    {'6d_map_hpc_artstein(nu0.5)_20261208_143523', '6d_map_hpc_artstein(nu0.5)_20261208_143315', '6d_map_hpc_artstein(nu0.5)_20261208_143053'};
-    {'6d_map_hpc_artstein(nu0.4)_20261208_145519', '6d_map_hpc_artstein(nu0.4)_20261208_144613', '6d_map_hpc_artstein(nu0.4)_20261208_144421'};
-    {'6d_map_hpc_artstein(nu0.3)_20261208_151328', '6d_map_hpc_artstein(nu0.3)_20261208_150310', '6d_map_hpc_artstein(nu0.3)_20261208_150021'};
-    {'6d_map_hpc_artstein(nu0.2)_20261208_154402', '6d_map_hpc_artstein(nu0.2)_20261208_153433', '6d_map_hpc_artstein(nu0.2)_20261208_153151'};
-    {'6d_map_hpc_artstein(nu0.1)_20261208_155355', '6d_map_hpc_artstein(nu0.1)_20261208_154813', '6d_map_hpc_artstein(nu0.1)_20261208_154642'};
+    {'6d_map_hpc_artstein(homo)_20261211_194431', '6d_map_hpc_artstein(homo)_20261211_194730', '6d_map_hpc_artstein(homo)_20261211_195023'};
+    {'6d_map_hpc_artstein(nu0.9)_20261211_202831', '6d_map_hpc_artstein(nu0.9)_20261211_203058', '6d_map_hpc_artstein(nu0.9)_20261211_203221'};
+    {'6d_map_hpc_artstein(nu0.8)_20261211_203422', '6d_map_hpc_artstein(nu0.8)_20261211_204124', '6d_map_hpc_artstein(nu0.8)_20261211_204251'};
+    {'6d_map_hpc_artstein(nu0.7)_20261211_204426', '6d_map_hpc_artstein(nu0.7)_20261211_204721', '6d_map_hpc_artstein(nu0.7)_20261211_204837'};
+    {'6d_map_hpc_artstein(nu0.6)_20261211_205124', '6d_map_hpc_artstein(nu0.6)_20261211_205546', '6d_map_hpc_artstein(nu0.6)_20261211_210046'};
+    {'6d_map_hpc_artstein(nu0.5)_20261211_210239', '6d_map_hpc_artstein(nu0.5)_20261211_210510', '6d_map_hpc_artstein(nu0.5)_20261211_210630'};
+    {'6d_map_hpc_artstein(nu0.4)_20261211_210817', '6d_map_hpc_artstein(nu0.4)_20261211_211033', '6d_map_hpc_artstein(nu0.4)_20261211_211209'};
+    {'6d_map_hpc_artstein(nu0.3)_20261211_211455', '6d_map_hpc_artstein(nu0.3)_20261211_211702', '6d_map_hpc_artstein(nu0.3)_20261211_211824'};
+    {'6d_map_hpc_artstein(nu0.2)_20261211_212135', '6d_map_hpc_artstein(nu0.2)_20261211_212253', '6d_map_hpc_artstein(nu0.2)_20261211_212427'};
+    {'6d_map_hpc_artstein(nu0.1)_20261211_212603', '6d_map_hpc_artstein(nu0.1)_20261211_212846', '6d_map_hpc_artstein(nu0.1)_20261211_213042'};
 };
 homogeneity_groups = repmat(struct('nu', 0.0, 'trials', {{}}), ...
     1, numel(nu_values));
