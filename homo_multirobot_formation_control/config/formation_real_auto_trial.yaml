@@ -56,12 +56,12 @@ experiment_trial_coordinator:
 
     # ===== 归位目标位姿（map 系，m / m / rad）=====
     # Leader 目标初始位姿。
-    leader_start_x: 0.367
-    leader_start_y: -0.112
+    leader_start_x: 1.3846
+    leader_start_y: 1.8816
     leader_start_yaw: 0.0
     # Follower 目标初始位姿。
-    follower_start_x: -2.441
-    follower_start_y: -0.112
+    follower_start_x: -1.4172
+    follower_start_y: 1.8816
     follower_start_yaw: 0.0
 
     # ===== 归位控制 =====
@@ -84,19 +84,19 @@ experiment_trial_coordinator:
 
     # ===== 判定阈值与安全 =====
     # 到达目标的位置容差（m）/ 航向容差（rad）。
-    position_tolerance: 0.02
-    yaw_tolerance: 0.04
+    position_tolerance: 0.025
+    yaw_tolerance: 0.03
     # 判定静止的线速度容差（m/s）/ 角速度容差（rad/s）。
     speed_tolerance: 0.02
     yaw_rate_tolerance: 0.05
     # 连续满足位姿与速度容差的保持时间（s）。
     stable_duration: 1.0
     # 状态最大允许年龄（s），超时立即停车并中止。
-    state_timeout: 0.15
+    state_timeout: 1.0
     # 单台车归位最大允许时间（s）。
     positioning_timeout: 60.0
     # 两车允许的最小中心距离（m），低于该值立即停车并中止。
-    minimum_separation: 0.40
+    minimum_separation: 0.05
 
     # ===== 同步与时长 =====
     # 协调节点停车到实验节点接管命令之间的间隔（s）。

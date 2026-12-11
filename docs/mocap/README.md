@@ -113,6 +113,12 @@ ros2 launch homo_multirobot_localization mocap_two_robots.launch.py \
 | `robot1_rigid_name` | `robot1` |
 | `robot2_rigid_name` | `robot2` |
 | `state_timeout` | `0.10` s |
+| `pose_yaw_rate` | `true`（用姿态差分估计角速度） |
+| `yaw_rate_filter_tau` | `0.05` s（差分角速度低通时间常数） |
+
+`VRPN` 的速度四元数在多数动捕系统里不可用（`vel_quat_dt<=0` 时 `vrpn_listener` 直接把
+`angular.z` 置零），所以适配器默认改用**姿态差分**估计偏航角速度：`omega = d(yaw)/dt`，
+并用一阶低通抑制动捕抖动。传 `pose_yaw_rate:=false` 可恢复为直接透传 VRPN 的 `angular.z`。
 
 验证话题：
 

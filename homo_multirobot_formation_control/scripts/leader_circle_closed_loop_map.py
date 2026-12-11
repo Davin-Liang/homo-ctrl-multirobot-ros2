@@ -17,6 +17,7 @@ import rclpy
 from geometry_msgs.msg import Twist
 from geometry_msgs.msg import PoseStamped, TwistStamped
 from nav_msgs.msg import Odometry
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from std_msgs.msg import String
@@ -326,7 +327,12 @@ class LeaderCircleClosedLoop(Node):
                 self.handle_experiment_abort, qos)
         else:
             self.ready_publisher = None
-        self.timer = self.create_timer(self.dt, self.timer_callback)
+        # 控制循环使用单调时钟：本机（WSL2）墙钟会被 NTP 周期性回拨，
+        # rclpy 默认的 ROS 时钟定时器会因此停摆约 1 s，导致 cmd_vel 断流、
+        # leader 掉速；同时 elapsed 用墙钟会倒退，圆周参考点会往回跳。
+        self.control_clock = Clock(clock_type=ClockType.STEADY_TIME)
+        self.timer = self.create_timer(
+            self.dt, self.timer_callback, clock=self.control_clock)
 
         self.get_logger().info(
             'closed-loop circle: '
@@ -338,7 +344,8 @@ class LeaderCircleClosedLoop(Node):
             f'Td={self.td:.2f} s tau_v={self.tau_v:.2f} s')
 
     def now_seconds(self) -> float:
-        return self.get_clock().now().nanoseconds * 1e-9
+        """控制循环内部计时（单调时钟，不受 NTP 回拨影响）。"""
+        return self.control_clock.now().nanoseconds * 1e-9
 
     def odom_callback(self, message: Odometry) -> None:
         orientation = message.pose.pose.orientation

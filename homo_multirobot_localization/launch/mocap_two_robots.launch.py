@@ -15,6 +15,8 @@ def generate_launch_description():
     robot1_rigid_name = LaunchConfiguration("robot1_rigid_name")
     robot2_rigid_name = LaunchConfiguration("robot2_rigid_name")
     timeout = LaunchConfiguration("state_timeout")
+    pose_yaw_rate = LaunchConfiguration("pose_yaw_rate")
+    yaw_rate_filter_tau = LaunchConfiguration("yaw_rate_filter_tau")
     share = FindPackageShare("homo_multirobot_localization")
     rviz_config = PathJoinSubstitution([share, "rviz", "mocap_two_robots.rviz"])
 
@@ -29,6 +31,8 @@ def generate_launch_description():
             "input_pose_topic": _vrpn_topic(robot1_rigid_name, "pose"),
             "input_twist_topic": _vrpn_topic(robot1_rigid_name, "twist"),
             "state_timeout": timeout,
+            "pose_yaw_rate": pose_yaw_rate,
+            "yaw_rate_filter_tau": yaw_rate_filter_tau,
         }],
     )
     robot2 = Node(
@@ -38,6 +42,8 @@ def generate_launch_description():
             "input_pose_topic": _vrpn_topic(robot2_rigid_name, "pose"),
             "input_twist_topic": _vrpn_topic(robot2_rigid_name, "twist"),
             "state_timeout": timeout,
+            "pose_yaw_rate": pose_yaw_rate,
+            "yaw_rate_filter_tau": yaw_rate_filter_tau,
         }],
     )
     rviz = Node(
@@ -50,5 +56,12 @@ def generate_launch_description():
         DeclareLaunchArgument("robot1_rigid_name", default_value="robot1"),
         DeclareLaunchArgument("robot2_rigid_name", default_value="robot2"),
         DeclareLaunchArgument("state_timeout", default_value="0.10"),
+        DeclareLaunchArgument(
+            "pose_yaw_rate", default_value="true",
+            description="Use pose differentiation for mocap angular.z "
+                        "(VRPN velocity quaternion is often invalid)"),
+        DeclareLaunchArgument(
+            "yaw_rate_filter_tau", default_value="0.05",
+            description="Low-pass time constant for the differentiated yaw rate (s)"),
         bridge, robot1, robot2, rviz,
     ])

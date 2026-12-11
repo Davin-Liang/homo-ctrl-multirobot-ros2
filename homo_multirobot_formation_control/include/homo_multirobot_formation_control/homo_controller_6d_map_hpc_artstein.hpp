@@ -137,8 +137,8 @@ private:
     while (value(high) > 1.0) high *= 2.0;
     for (int i = 0; i < 40; ++i) { double mid = 0.5 * (low + high); if (value(mid) > 1.0) low = mid; else high = mid; }
     double c = std::clamp(std::exp(0.5 * (low + high)), c_min_, 1.0);
-    // return std::pow(c, 1.0 + nu_) * k_ * (gd_ * (1.0 - std::log(c))).exp() * error;
-    return std::pow(nx, 1.0 + nu_) * k_ * (gd_ * (1-std::log(nx))).exp() * error;
+    return std::pow(c, 1.0 + nu_) * k_ * (gd_ * (1.0 - std::log(c))).exp() * error;
+    // return std::pow(nx, 1.0 + nu_) * k_ * (gd_ * (1-std::log(nx))).exp() * error;
     // return std::pow(std::exp(0.5 * (low + high)), 1.0 + nu_) * k_ * (gd_ * (1-std::log(std::exp(0.5 * (low + high))))).exp() * error;
   }
   std::vector<Eigen::Vector2d> offsets_; int target_index_ = -1;

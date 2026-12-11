@@ -9,7 +9,7 @@
     # 状态来源：ekf_tf（默认）或 mocap。
     state_source: "ekf_tf"
     # 动捕 pose/twist 状态超时急停时间（s）。
-    mocap_state_timeout: 0.10
+    mocap_state_timeout: 0.20
     # 自动实验模式：true 时等待统一 start 事件，等待期间不发布 cmd_vel。
     wait_for_experiment_start: false
     trial_id: "trial_01"
@@ -27,7 +27,7 @@
     # 控制器模型质量调参值，非实际质量。
     mass: 2.18
     # 偏航转动惯量调参值。
-    I: 0.02965 # 0.00965
+    I: 0.10965 # 0.00965
     # 是否启用齐次控制升级。
     use_hpc: true
     # 控制循环频率（Hz）。
@@ -39,17 +39,17 @@
     # 高级实验参数：指定的齐次度。启用后必须位于自动理论区间 [nu_min, nu_max]。
     hpc_nu_override: -1.0
     # 初始 LPC 极点下界。
-    initial_min_lambda: 2.0
+    initial_min_lambda: 2.5
     # 离散编队点切换后重建   HPC 使用的 LPC 极点下界。
     switch_min_lambda: 4.0
     # 平移等效电机时间常数（s）。
     tau: 0.43
     # 偏航等效电机时间常数（s）。
-    tau_yaw: 0.43
+    tau_yaw: 0.30
     # 执行器纯滞后时间（s）。
     Td: 0.35
     # 是否启用 Artstein 输入延迟补偿；false 时跳过命令历史积分与 Td 外推。
-    enable_artstein_compensation: true
+    enable_artstein_compensation: false
     # 额外前向预测时域（s）；小于等于 0 时沿用 max(tau, tau_yaw)。
     forward_prediction_horizon: 0.3
     # 是否启用 tau/tau_yaw 前向预测；false 时仍保留 Artstein Td 延迟补偿。
@@ -76,7 +76,7 @@
     # 最大线速度（m/s）。
     max_linear_vel: 0.45
     # 最大角速度（rad/s）。
-    max_angular_vel: 0.8
+    max_angular_vel: 0.4
     # 非零命令最小速度（m/s）；0 表示关闭。
     min_cmd_vel: 0.07
     # 是否叠加由 Leader /cmd_vel 差分得到的一次性线速度前馈。

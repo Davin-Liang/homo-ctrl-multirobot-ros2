@@ -1,6 +1,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 #include <geometry_msgs/msg/pose_stamped.hpp>
@@ -31,6 +32,22 @@ public:
     rigid_to_base_x_ = declare_parameter("rigid_to_base_x", 0.0);
     rigid_to_base_y_ = declare_parameter("rigid_to_base_y", 0.0);
     rigid_to_base_yaw_ = declare_parameter("rigid_to_base_yaw", 0.0);
+    // VRPN 的速度四元数经常不可用（vel_quat_dt<=0 时 listener 直接置零），
+    // 可选用动捕姿态差分估计偏航角速度，覆盖输入的 angular.z。
+    pose_yaw_rate_ = declare_parameter("pose_yaw_rate", false);
+    yaw_rate_filter_tau_ = declare_parameter("yaw_rate_filter_tau", 0.05);
+    yaw_rate_min_dt_ = declare_parameter("yaw_rate_min_dt", 1e-3);
+    yaw_rate_max_dt_ = declare_parameter("yaw_rate_max_dt", 0.5);
+    if (yaw_rate_filter_tau_ < 0.0 || yaw_rate_min_dt_ <= 0.0 ||
+        yaw_rate_max_dt_ <= yaw_rate_min_dt_) {
+      throw std::invalid_argument(
+              "invalid yaw rate parameters: need tau >= 0, 0 < min_dt < max_dt");
+    }
+    if (pose_yaw_rate_) {
+      RCLCPP_INFO(get_logger(),
+                  "pose_yaw_rate enabled: omega = d(yaw)/dt, filter tau = %.3f s",
+                  yaw_rate_filter_tau_);
+    }
 
     pose_pub_ = create_publisher<geometry_msgs::msg::PoseStamped>(output_pose_topic_, rclcpp::SensorDataQoS());
     twist_pub_ = create_publisher<geometry_msgs::msg::TwistStamped>(output_twist_topic_, rclcpp::SensorDataQoS());
@@ -87,6 +104,14 @@ private:
     const double base_y = rigid_y + bs * rigid_to_base_x_ + bc * rigid_to_base_y_;
     const double base_yaw = rigid_yaw + rigid_to_base_yaw_;
 
+    if (pose_yaw_rate_) {
+      const bool has_stamp =
+        (msg.header.stamp.sec != 0 || msg.header.stamp.nanosec != 0);
+      const double stamp_sec = has_stamp
+        ? rclcpp::Time(msg.header.stamp).seconds() : now().seconds();
+      update_yaw_rate(base_yaw, stamp_sec);
+    }
+
     geometry_msgs::msg::PoseStamped out;
     out.header = msg.header;
     out.header.frame_id = map_frame_;
@@ -107,6 +132,30 @@ private:
     tf_pub_->sendTransform(tf);
   }
 
+  static double wrap_angle(double value)
+  {
+    return std::atan2(std::sin(value), std::cos(value));
+  }
+
+  /// 用姿态差分估计偏航角速度：omega = d(yaw)/dt，做一阶低通抑制动捕抖动。
+  /// dt 用消息头时间戳而非接收时刻，避免回调被批量处理时 dt 塌缩导致速率爆表。
+  void update_yaw_rate(double base_yaw, double stamp_sec)
+  {
+    if (have_last_pose_) {
+      const double dt = stamp_sec - last_pose_sec_;
+      if (dt >= yaw_rate_min_dt_ && dt <= yaw_rate_max_dt_) {
+        const double raw_rate = wrap_angle(base_yaw - last_yaw_) / dt;
+        const double alpha = (yaw_rate_filter_tau_ > 0.0)
+          ? dt / (yaw_rate_filter_tau_ + dt) : 1.0;
+        yaw_rate_ += alpha * (raw_rate - yaw_rate_);
+        have_yaw_rate_ = true;
+      }
+    }
+    last_yaw_ = base_yaw;
+    last_pose_sec_ = stamp_sec;
+    have_last_pose_ = true;
+  }
+
   void twist_cb(const geometry_msgs::msg::TwistStamped & msg)
   {
     const double c = std::cos(world_yaw_);
@@ -117,13 +166,26 @@ private:
     out.twist.linear.x = c * msg.twist.linear.x - s * msg.twist.linear.y;
     out.twist.linear.y = s * msg.twist.linear.x + c * msg.twist.linear.y;
     out.twist.linear.z = msg.twist.linear.z;
-    out.twist.angular = msg.twist.angular;
+    if (pose_yaw_rate_ && have_yaw_rate_) {
+      out.twist.angular.x = 0.0;
+      out.twist.angular.y = 0.0;
+      out.twist.angular.z = yaw_rate_;
+    } else {
+      out.twist.angular = msg.twist.angular;
+    }
     twist_pub_->publish(out);
   }
 
   std::string input_pose_topic_, input_twist_topic_, output_pose_topic_, output_twist_topic_;
   std::string map_frame_, odom_frame_, base_frame_;
   double world_x_, world_y_, world_yaw_, rigid_to_base_x_, rigid_to_base_y_, rigid_to_base_yaw_;
+  bool pose_yaw_rate_;
+  double yaw_rate_filter_tau_, yaw_rate_min_dt_, yaw_rate_max_dt_;
+  double yaw_rate_ = 0.0;
+  double last_yaw_ = 0.0;
+  double last_pose_sec_ = 0.0;
+  bool have_last_pose_ = false;
+  bool have_yaw_rate_ = false;
   rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pose_pub_;
   rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr twist_pub_;
   rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr pose_sub_;

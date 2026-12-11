@@ -17,6 +17,10 @@
   {out_dir}/{mode}/{tag}_{timestamp}/*.png         ← 独立检查图
   {out_dir}/{mode}/{tag}_{timestamp}/raw.csv       ← MATLAB 可用
   {out_dir}/{mode}/{tag}_{timestamp}/metadata.yaml ← 实验元数据
+
+时间基准: raw.csv 的 time_s 与各图横轴均为 time.monotonic() 相对记录起点的
+秒数（单调递增）。WSL2/虚拟机的系统墙钟会被 NTP 周期性回拨，用它做时间轴会
+产生倒退的时间戳；墙钟跳变只记录到 metadata 的 recording.wall_clock_steps。
 """
 
 import rclpy
@@ -32,6 +36,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from ament_index_python.packages import get_package_share_directory
 import os
+import bisect
 import csv
 import json
 import time
@@ -63,6 +68,15 @@ PLOT_FILENAMES = (
     'trajectory.png', 'distance.png', 'map_velocity.png', 'speed.png',
     'x.png', 'y.png', 'yaw.png',
 )
+
+# 采样时间轴一律使用 time.monotonic()。WSL2/虚拟机上的系统墙钟会被 NTP
+# 周期性回拨（实测每 ~32 s 回拨 0.4~1.4 s），若用 time.time() 记录时间轴，
+# CSV 会出现倒退的时间戳：绘图时曲线折返成"平段"，按时间配对也会错取样本。
+# 下面的阈值用于把这种墙钟跳变检测出来并写入元数据。
+CLOCK_STEP_THRESHOLD_S = 0.05
+# leader 与 follower 按最近时间配对时允许的最大时间差；超出只告警并计入
+# 元数据，仍保留最近样本，避免下游分析脚本遇到 NaN。
+ALIGN_MAX_GAP_S = 0.10
 
 RECORDER_PARAMETER_DEFAULTS = {
     'leader_ns': '/robot1',
@@ -157,6 +171,51 @@ def mocap_sample(pose, twist):
             yaw_from_quaternion(pose.pose.orientation),
             twist.twist.linear.x, twist.twist.linear.y,
             twist.twist.angular.z)
+
+
+def nearest_time_index(sorted_times, target):
+    """在升序时间列表中找到与 target 时间最接近的下标。"""
+    position = bisect.bisect_left(sorted_times, target)
+    if position <= 0:
+        return 0
+    if position >= len(sorted_times):
+        return len(sorted_times) - 1
+    before = sorted_times[position - 1]
+    after = sorted_times[position]
+    return position - 1 if target - before <= after - target else position
+
+
+def align_by_time(reference_times, candidate_times, tolerance=ALIGN_MAX_GAP_S):
+    """把 candidate 采样按时间对齐到 reference 采样。
+
+    返回 (indices, gaps)：indices[k] 是 candidate 中与 reference_times[k]
+    时间最接近的下标；gaps 只收集时间差超过 tolerance 的样本
+    (reference 下标, 时间差)，供调用方告警。
+    时间轴本应单调，这里仍先排序兜底，避免历史数据里非单调的
+    时间戳导致匹配错位（例如跨过时钟回拨点挑到另一圈的样本）。
+    """
+    if not candidate_times:
+        return [], []
+    descending = any(
+        candidate_times[i + 1] < candidate_times[i]
+        for i in range(len(candidate_times) - 1))
+    if descending:
+        order = sorted(range(len(candidate_times)),
+                       key=candidate_times.__getitem__)
+        sorted_times = [candidate_times[i] for i in order]
+    else:
+        order = None
+        sorted_times = candidate_times
+    indices = []
+    gaps = []
+    for k, target in enumerate(reference_times):
+        position = nearest_time_index(sorted_times, target)
+        index = order[position] if order is not None else position
+        gap = abs(candidate_times[index] - target)
+        if gap > tolerance:
+            gaps.append((k, gap))
+        indices.append(index)
+    return indices, gaps
 
 
 def recording_topics(leader_ns, follower_ns, state_source, odom_topic='odom'):
@@ -333,7 +392,12 @@ class TrajectoryRecorder(Node):
 
         self._clear_samples()
 
+        # t0 保留墙钟（写元数据用），t0_mono 是记录时间轴的基准。
         self.t0 = None
+        self.t0_mono = None
+        self.last_wall = None
+        self.last_mono = None
+        self.clock_steps = []
         self.done = False
         self.recording_active = not self.triggered_recording
         self.experiment_context = None
@@ -459,6 +523,10 @@ class TrajectoryRecorder(Node):
             return
         self._clear_samples()
         self.t0 = time.time()
+        self.t0_mono = time.monotonic()
+        self.last_wall = None
+        self.last_mono = None
+        self.clock_steps = []
         self.recording_active = True
         self.done = False
         self.experiment_status = 'running'
@@ -645,6 +713,35 @@ class TrajectoryRecorder(Node):
                 tf_y + ekf_x * math.sin(tf_yaw) + ekf_y * math.cos(tf_yaw),
                 tf_yaw)
 
+    def _sample_time(self):
+        """返回相对记录起点的单调时间（秒），并检测墙钟跳变。
+
+        时间轴基于 time.monotonic()：WSL2/虚拟机的系统墙钟会被 NTP 周期性
+        回拨，用 time.time() 做时间轴会让 CSV 出现倒退的时间戳。墙钟跳变
+        只做检测并记入 self.clock_steps，不参与记录。
+        """
+        wall_now = time.time()
+        mono_now = time.monotonic()
+        if self.t0_mono is None:
+            self.t0_mono = mono_now
+            if self.t0 is None:
+                self.t0 = wall_now
+            self.get_logger().info('收到第一条数据, 开始计时')
+        if self.last_wall is not None:
+            shift = (wall_now - self.last_wall) - (mono_now - self.last_mono)
+            if abs(shift) > CLOCK_STEP_THRESHOLD_S:
+                elapsed = mono_now - self.t0_mono
+                self.clock_steps.append({
+                    'time_s': round(elapsed, 3),
+                    'wall_shift_s': round(shift, 3),
+                })
+                self.get_logger().warn(
+                    f'检测到系统时钟跳变 {shift:+.3f} s（t={elapsed:.2f} s）；'
+                    '记录时间轴使用单调时钟，已忽略该跳变')
+        self.last_wall = wall_now
+        self.last_mono = mono_now
+        return mono_now - self.t0_mono
+
     def _record(self, msg, ns, xl, yl, tl, vxl, vyl, vl, yawl, omegal):
         if self.done or (self.triggered_recording and not self.recording_active):
             return
@@ -654,11 +751,7 @@ class TrajectoryRecorder(Node):
             pos = self._odom_to_map(ns, msg)
             if pos is None:
                 return
-        now = time.time()
-        if self.t0 is None:
-            self.t0 = now
-            self.get_logger().info('收到第一条数据, 开始计时')
-        tl.append(now - self.t0)
+        tl.append(self._sample_time())
         xl.append(pos[0])
         yl.append(pos[1])
         yaw = map_yaw_from_odom(
@@ -675,11 +768,7 @@ class TrajectoryRecorder(Node):
         if self.done or (self.triggered_recording and not self.recording_active):
             return
         x, y, yaw, vx, vy, omega = mocap_sample(pose, twist)
-        now = time.time()
-        if self.t0 is None:
-            self.t0 = now
-            self.get_logger().info('收到第一组完整状态, 开始计时')
-        tl.append(now - self.t0)
+        tl.append(self._sample_time())
         xl.append(x)
         yl.append(y)
         vxl.append(vx)
@@ -735,9 +824,9 @@ class TrajectoryRecorder(Node):
         if self.triggered_recording:
             self.publish_experiment_ready()
             return
-        if self.t0 is None:
+        if self.t0_mono is None:
             return
-        if time.time() - self.t0 >= self.duration:
+        if time.monotonic() - self.t0_mono >= self.duration:
             self.done = True
             self._save_and_plot()
             rclpy.shutdown()
@@ -756,9 +845,12 @@ class TrajectoryRecorder(Node):
         return experiment_dir
 
     def _save_csv(self, experiment_dir):
-        """保存对齐后的 CSV 数据（MATLAB 可直接 readtable）"""
-        # 用 follower 的时间为基准，找最接近的 leader 数据点
+        """保存对齐后的 CSV 数据（MATLAB 可直接 readtable）
+
+        时间列为单调时钟，leader 列按时间最近邻对齐到 follower 采样。
+        """
         csv_path = os.path.join(experiment_dir, 'raw.csv')
+        indices, gaps = align_by_time(self.t2_t, self.t1_t)
 
         with open(csv_path, 'w', newline='') as f:
             w = csv.writer(f)
@@ -769,9 +861,7 @@ class TrajectoryRecorder(Node):
                         'follower_vx_map_ms', 'follower_vy_map_ms', 'follower_v_ms',
                         'follower_yaw_rad', 'follower_omega_rads',
                         'distance_m'])
-            n2 = len(self.t2_t)
-            n1 = len(self.t1_t)
-            for i2 in range(n2 if n1 else 0):
+            for i2, i1 in enumerate(indices):
                 t = self.t2_t[i2]
                 fx = self.t2_x[i2]
                 fy = self.t2_y[i2]
@@ -779,8 +869,6 @@ class TrajectoryRecorder(Node):
                 fvy = self.t2_vy[i2]
                 fyaw = self.t2_yaw[i2]
                 fomega = self.t2_omega[i2]
-                # 找最接近的 leader 点
-                i1 = min(range(n1), key=lambda j: abs(self.t1_t[j] - t))
                 lx = self.t1_x[i1]
                 ly = self.t1_y[i1]
                 lvx = self.t1_vx[i1]
@@ -795,7 +883,24 @@ class TrajectoryRecorder(Node):
                             f'{fvx:.4f}', f'{fvy:.4f}', f'{math.hypot(fvx,fvy):.4f}',
                             f'{fyaw:.4f}', f'{fomega:.4f}',
                             f'{dist:.4f}'])
+        if gaps:
+            worst = max(gaps, key=lambda item: item[1])
+            self.get_logger().warn(
+                f'时间对齐：{len(gaps)}/{len(indices)} 个样本的 leader 时间差超过 '
+                f'{ALIGN_MAX_GAP_S:.2f}s（最大 {worst[1]:.3f}s），'
+                '请检查 leader 状态话题频率')
         self.get_logger().info(f'CSV 已保存: {csv_path}')
+
+    def _aligned_distance(self):
+        """按时间对齐后的 leader-follower 距离序列。"""
+        indices, _ = align_by_time(self.t2_t, self.t1_t)
+        times = []
+        distance = []
+        for i2, i1 in enumerate(indices):
+            times.append(self.t2_t[i2])
+            distance.append(math.hypot(self.t1_x[i1] - self.t2_x[i2],
+                                       self.t1_y[i1] - self.t2_y[i2]))
+        return times, distance
 
     @staticmethod
     def _yaml_scalar(value):
@@ -841,6 +946,14 @@ class TrajectoryRecorder(Node):
                     self.odom_topic),
                 'coordinate_frame': 'map',
                 'ideal_radius_m': self.ideal_radius,
+                # 时间列基于单调时钟；墙钟跳变（NTP 回拨）只记录在下面，
+                # 不影响 CSV 的时间轴。
+                'time_base': 'monotonic',
+                'alignment': {
+                    'method': 'nearest_time',
+                    'max_gap_s': ALIGN_MAX_GAP_S,
+                },
+                'wall_clock_steps': getattr(self, 'clock_steps', []),
             },
             'controller_parameters': dict(self.ctrl_params),
             'delay_parameters': dict(self.delay_params),
@@ -881,7 +994,8 @@ class TrajectoryRecorder(Node):
 
     def _plot_and_save(self, experiment_dir):
         """分别保存轨迹、位置、速度与姿态检查图。"""
-        elapsed = time.time() - self.t0 if self.t0 else 0
+        elapsed = (time.monotonic() - self.t0_mono
+                   if getattr(self, 't0_mono', None) else 0)
         paths = []
 
         def save_figure(filename, draw):
@@ -916,13 +1030,13 @@ class TrajectoryRecorder(Node):
             ax.set_aspect('equal')
 
         def draw_distance(ax):
-            n = min(len(self.t1_x), len(self.t2_x))
-            if n:
-                distance = [math.hypot(self.t1_x[i] - self.t2_x[i],
-                                       self.t1_y[i] - self.t2_y[i]) for i in range(n)]
+            # 与 raw.csv 使用同一套按时间对齐的配对，避免图上距离和 CSV 不一致。
+            times, distance = self._aligned_distance()
+            if distance:
+                n = len(distance)
                 mean = sum(distance) / n
                 std = math.sqrt(sum((value - mean) ** 2 for value in distance) / n)
-                ax.plot(self.t2_t[:n], distance, linewidth=1.0, color='tab:red',
+                ax.plot(times, distance, linewidth=1.0, color='tab:red',
                         label=f'Leader-follower (mean={mean:.2f}m, std={std:.2f}m)')
             if self.ideal_radius > 0:
                 ax.axhline(self.ideal_radius, color='gray', linestyle='--', linewidth=1.2,
