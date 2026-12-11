@@ -103,14 +103,21 @@ private:
     error.segment<2>(3) = rotate(follower(2), follower.segment<2>(3)) - rotate(leader(2), leader.segment<2>(3));
     error(5) = follower(5) - leader(5); return error;
   }
+  /// 线性二次型增益 K，作用在 6 维误差上产生"力/力矩"。
+  ///
+  /// command() 里用的是 cmd = v + dt * K*e / M，所以 K 必须是力增益（∝M）：
+  ///   K(i,i) = -M*a^2, K(i,i+3) = -2*M*a
+  /// 代入后 ë = -(a^2) e - 2a ė，即闭环双极点落在 -a。
+  /// 若写成 -a^2/M 和 -2a，极点会变成 -a/M：偏航通道 M<1 时带宽被放大约 1/M 倍
+  /// （I=0.10965 时是 22.8 rad/s 而不是 2.5 rad/s），指令长期打满限幅。
   Eigen::Matrix<double, 3, 6> calculate_klin(const Eigen::Matrix<double,6,1>& e) const {
     Eigen::Matrix<double,3,6> K = Eigen::Matrix<double,3,6>::Zero();
     for (int i=0; i<3; ++i) {
-      double M = i == 2 ? inertia_ : mass_;
-      double ratio = std::abs(e(i)) > 1e-6 ? -M * e(i + 3) / e(i) : 0.0;
-      double a = std::max(ratio, min_lambda_);
-      K(i, i) = -a * a / M;
-      K(i, i + 3) = -2.0 * a;
+      const double M = i == 2 ? inertia_ : mass_;
+      const double ratio = std::abs(e(i)) > 1e-6 ? -M * e(i + 3) / e(i) : 0.0;
+      const double a = std::max(ratio, min_lambda_);
+      K(i, i) = -M * a * a;
+      K(i, i + 3) = -2.0 * M * a;
     }
     return K;
   }
