@@ -1,11 +1,11 @@
 % 绘制齐次控制与线性控制实物试验的 XY 轨迹及三类跟踪误差。
 % 如需更换对比数据，只修改以下实验目录名；目录需位于本脚本所在目录下。
-homogeneous_trial_dir = '6d_map_hpc_artstein(homo)_20261209_111202';
-linear_trial_dir = '6d_map_hpc_artstein(linear)_20261209_110148';
-no_compensation_trial_dir = '6d_map_hpc_artstein(no_artein_no_fora)_20261209_112739';
-artstein_only_trial_dir = '6d_map_hpc_artstein(only_artstein)_20261209_114531';
-forward_only_trial_dir = '6d_map_hpc_artstein(only_fora)_20261209_115252';
-artstein_forward_trial_dir = '6d_map_hpc_artstein(homo)_20261209_111202';
+homogeneous_trial_dir = '6d_map_hpc_artstein(homo)_20261211_194431';
+linear_trial_dir = '6d_map_hpc_artstein(linear)_20261211_202133';
+no_compensation_trial_dir = '6d_map_hpc_artstein(no_art_no_fora)_20261211_195550';
+artstein_only_trial_dir = '6d_map_hpc_artstein(only_art)_20261211_200255';
+forward_only_trial_dir = '6d_map_hpc_artstein(only_fora)_20261211_201508';
+artstein_forward_trial_dir = '6d_map_hpc_artstein(homo)_20261211_194431';
 font_size = 15;  % 图例、坐标轴刻度及标签的统一字号（pt）。
 line_width = 2.0;  % 所有轨迹与误差曲线的统一线宽。
 plot_sample_interval_s = 0.05;  % 绘图采样间隔（s）；0 表示绘制全部原始样本。
