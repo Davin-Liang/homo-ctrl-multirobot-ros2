@@ -157,8 +157,8 @@ colors = [0.00, 0.45, 0.74; ...
           0.85, 0.33, 0.10; ...
           0.47, 0.67, 0.19];
 font_name = 'SimSun';
-font_size = 12;
-line_width = 1.6;
+font_size = 15;  % 与 plot_paper_figures.m 一致
+line_width = 2.0;
 
 % 仿真与实车各画一张 XY 轨迹图（不加标题）。
 figure_defs = { ...
@@ -192,7 +192,7 @@ for def_index = 1:size(figure_defs, 1)
     ylabel('y 坐标 (m)');
     legend_handle = legend(legend_entries, 'Location', 'best');
     set(legend_handle, 'Box', 'off', 'FontName', font_name, ...
-        'FontSize', font_size - 1);
+        'FontSize', font_size);
     set(gca, 'FontName', font_name, 'FontSize', font_size, ...
         'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
 
