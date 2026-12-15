@@ -160,23 +160,19 @@ font_name = 'SimSun';
 font_size = 12;
 line_width = 1.6;
 
-% 仿真与实车各画一张图，每张含 XY 轨迹、位置误差、速度误差三个子图。
+% 仿真与实车各画一张 XY 轨迹图（不加标题）。
 figure_defs = { ...
-    'real', 'environment_compensation_real', '实车'; ...
-    'sim',  'environment_compensation_sim',  '仿真'};
+    'real', 'environment_compensation_real'; ...
+    'sim',  'environment_compensation_sim'};
 for def_index = 1:size(figure_defs, 1)
     kind = figure_defs{def_index, 1};
     base_name = figure_defs{def_index, 2};
-    kind_label = figure_defs{def_index, 3};
     selected = find(strcmp({groups.source}, kind));
     if isempty(selected)
         continue;
     end
 
-    fig = figure('Color', 'w', 'Position', [100, 100, 1500, 470]);
-
-    % (a) XY 轨迹
-    subplot(1, 3, 1);
+    fig = figure('Color', 'w', 'Position', [100, 100, 820, 620]);
     hold on;
     legend_entries = {};
     for k = 1:numel(selected)
@@ -194,55 +190,7 @@ for def_index = 1:size(figure_defs, 1)
     grid on;
     xlabel('x 坐标 (m)');
     ylabel('y 坐标 (m)');
-    title([kind_label '：XY 轨迹']);
     legend_handle = legend(legend_entries, 'Location', 'best');
-    set(legend_handle, 'Box', 'off', 'FontName', font_name, ...
-        'FontSize', font_size - 1);
-    set(gca, 'FontName', font_name, 'FontSize', font_size, ...
-        'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
-
-    % (b) 位置误差
-    subplot(1, 3, 2);
-    hold on;
-    for k = 1:numel(selected)
-        gi = selected(k);
-        trial = representative_trials{gi};
-        position_error = nearest_formation_position_error( ...
-            trial.leader_x_m, trial.leader_y_m, ...
-            trial.follower_x_m, trial.follower_y_m, ...
-            formation_radius_m, formation_point_count);
-        plot(trial.time_s, position_error, '-', ...
-            'Color', colors(gi, :), 'LineWidth', line_width);
-    end
-    box on;
-    grid on;
-    xlabel('时间 (s)');
-    ylabel('位置误差 (m)');
-    title([kind_label '：位置误差']);
-    legend_handle = legend({groups(selected).label_cn}, 'Location', 'best');
-    set(legend_handle, 'Box', 'off', 'FontName', font_name, ...
-        'FontSize', font_size - 1);
-    set(gca, 'FontName', font_name, 'FontSize', font_size, ...
-        'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
-
-    % (c) 速度误差
-    subplot(1, 3, 3);
-    hold on;
-    for k = 1:numel(selected)
-        gi = selected(k);
-        trial = representative_trials{gi};
-        velocity_error = hypot( ...
-            trial.follower_vx_map_ms - trial.leader_vx_map_ms, ...
-            trial.follower_vy_map_ms - trial.leader_vy_map_ms);
-        plot(trial.time_s, velocity_error, '-', ...
-            'Color', colors(gi, :), 'LineWidth', line_width);
-    end
-    box on;
-    grid on;
-    xlabel('时间 (s)');
-    ylabel('速度误差 (m/s)');
-    title([kind_label '：速度误差']);
-    legend_handle = legend({groups(selected).label_cn}, 'Location', 'best');
     set(legend_handle, 'Box', 'off', 'FontName', font_name, ...
         'FontSize', font_size - 1);
     set(gca, 'FontName', font_name, 'FontSize', font_size, ...
