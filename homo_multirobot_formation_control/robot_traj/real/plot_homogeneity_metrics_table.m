@@ -87,6 +87,10 @@ comparison_groups = struct( ...
         '6d_map_hpc_artstein(homo)_20261211_194431', ...
         '6d_map_hpc_artstein(homo)_20261211_194730', ...
         '6d_map_hpc_artstein(homo)_20261211_195023'}}, ...
+    'label_cn', {'仿真 无补偿', ...
+                 '实车 无补偿', ...
+                 '实车 Artstein + 前向预测'}, ...
+    'source', {'sim', 'real', 'real'}, ...
     'representative_trial_index', {1, 1, 1});
 plot_environment_compensation_comparison(comparison_groups, script_dir, ...
     formation_radius_m, formation_point_count, steady_window_s, metric_names, ...
@@ -152,92 +156,106 @@ writecell(export_cells, fullfile(output_dir, ...
 colors = [0.00, 0.45, 0.74; ...
           0.85, 0.33, 0.10; ...
           0.47, 0.67, 0.19];
-font_size = 13;
+font_name = 'SimSun';
+font_size = 12;
 line_width = 1.6;
-labels = {groups.label};
 
-% 三组共用同一套示例试验（代表试验），起点一致，直接叠在一张图里对比。
+% 仿真与实车各画一张图，每张含 XY 轨迹、位置误差、速度误差三个子图。
+figure_defs = { ...
+    'real', 'environment_compensation_real', '实车'; ...
+    'sim',  'environment_compensation_sim',  '仿真'};
+for def_index = 1:size(figure_defs, 1)
+    kind = figure_defs{def_index, 1};
+    base_name = figure_defs{def_index, 2};
+    kind_label = figure_defs{def_index, 3};
+    selected = find(strcmp({groups.source}, kind));
+    if isempty(selected)
+        continue;
+    end
 
-% ---- 图 1：XY 轨迹 ----
-fig = figure('Color', 'w', 'Position', [100, 100, 820, 620]);
-hold on;
-legend_entries = cell(1, 2 * group_count);
-for group_index = 1:group_count
-    trial = representative_trials{group_index};
-    plot(trial.leader_x_m, trial.leader_y_m, '--', ...
-        'Color', colors(group_index, :), 'LineWidth', line_width);
-    plot(trial.follower_x_m, trial.follower_y_m, '-', ...
-        'Color', colors(group_index, :), 'LineWidth', line_width);
-    legend_entries{2 * group_index - 1} = [labels{group_index}, ' Leader'];
-    legend_entries{2 * group_index} = [labels{group_index}, ' Follower'];
+    fig = figure('Color', 'w', 'Position', [100, 100, 1500, 470]);
+
+    % (a) XY 轨迹
+    subplot(1, 3, 1);
+    hold on;
+    legend_entries = {};
+    for k = 1:numel(selected)
+        gi = selected(k);
+        trial = representative_trials{gi};
+        plot(trial.leader_x_m, trial.leader_y_m, '--', ...
+            'Color', colors(gi, :), 'LineWidth', line_width);
+        plot(trial.follower_x_m, trial.follower_y_m, '-', ...
+            'Color', colors(gi, :), 'LineWidth', line_width);
+        legend_entries{end + 1} = [groups(gi).label_cn, ' 领导者'];
+        legend_entries{end + 1} = [groups(gi).label_cn, ' 跟随者'];
+    end
+    axis equal;
+    box on;
+    grid on;
+    xlabel('x 坐标 (m)');
+    ylabel('y 坐标 (m)');
+    title([kind_label '：XY 轨迹']);
+    legend_handle = legend(legend_entries, 'Location', 'best');
+    set(legend_handle, 'Box', 'off', 'FontName', font_name, ...
+        'FontSize', font_size - 1);
+    set(gca, 'FontName', font_name, 'FontSize', font_size, ...
+        'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
+
+    % (b) 位置误差
+    subplot(1, 3, 2);
+    hold on;
+    for k = 1:numel(selected)
+        gi = selected(k);
+        trial = representative_trials{gi};
+        position_error = nearest_formation_position_error( ...
+            trial.leader_x_m, trial.leader_y_m, ...
+            trial.follower_x_m, trial.follower_y_m, ...
+            formation_radius_m, formation_point_count);
+        plot(trial.time_s, position_error, '-', ...
+            'Color', colors(gi, :), 'LineWidth', line_width);
+    end
+    box on;
+    grid on;
+    xlabel('时间 (s)');
+    ylabel('位置误差 (m)');
+    title([kind_label '：位置误差']);
+    legend_handle = legend({groups(selected).label_cn}, 'Location', 'best');
+    set(legend_handle, 'Box', 'off', 'FontName', font_name, ...
+        'FontSize', font_size - 1);
+    set(gca, 'FontName', font_name, 'FontSize', font_size, ...
+        'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
+
+    % (c) 速度误差
+    subplot(1, 3, 3);
+    hold on;
+    for k = 1:numel(selected)
+        gi = selected(k);
+        trial = representative_trials{gi};
+        velocity_error = hypot( ...
+            trial.follower_vx_map_ms - trial.leader_vx_map_ms, ...
+            trial.follower_vy_map_ms - trial.leader_vy_map_ms);
+        plot(trial.time_s, velocity_error, '-', ...
+            'Color', colors(gi, :), 'LineWidth', line_width);
+    end
+    box on;
+    grid on;
+    xlabel('时间 (s)');
+    ylabel('速度误差 (m/s)');
+    title([kind_label '：速度误差']);
+    legend_handle = legend({groups(selected).label_cn}, 'Location', 'best');
+    set(legend_handle, 'Box', 'off', 'FontName', font_name, ...
+        'FontSize', font_size - 1);
+    set(gca, 'FontName', font_name, 'FontSize', font_size, ...
+        'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
+
+    exportgraphics(fig, fullfile(output_dir, [base_name, '.png']), ...
+        'Resolution', 300);
+    if ispc
+        exportgraphics(fig, fullfile(output_dir, [base_name, '.emf']), ...
+            'ContentType', 'vector');
+    end
+    close(fig);
 end
-axis equal;
-box on;
-grid on;
-xlabel('x (m)');
-ylabel('y (m)');
-legend_handle = legend(legend_entries, 'Location', 'best');
-set(legend_handle, 'Box', 'off', 'FontName', 'Times New Roman', ...
-    'FontSize', font_size);
-set(gca, 'FontName', 'Times New Roman', 'FontSize', font_size, ...
-    'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
-export_comp_figure(fig, output_dir, 'environment_compensation_xy');
-
-% ---- 图 2：位置误差 ----
-fig = figure('Color', 'w', 'Position', [100, 100, 760, 560]);
-hold on;
-for group_index = 1:group_count
-    trial = representative_trials{group_index};
-    position_error = nearest_formation_position_error( ...
-        trial.leader_x_m, trial.leader_y_m, ...
-        trial.follower_x_m, trial.follower_y_m, ...
-        formation_radius_m, formation_point_count);
-    plot(trial.time_s, position_error, '-', ...
-        'Color', colors(group_index, :), 'LineWidth', line_width);
-end
-box on;
-grid on;
-xlabel('Time (s)');
-ylabel('Position error (m)');
-legend_handle = legend(labels, 'Location', 'best');
-set(legend_handle, 'Box', 'off', 'FontName', 'Times New Roman', ...
-    'FontSize', font_size);
-set(gca, 'FontName', 'Times New Roman', 'FontSize', font_size, ...
-    'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
-export_comp_figure(fig, output_dir, 'environment_compensation_position_error');
-
-% ---- 图 3：速度误差 ----
-fig = figure('Color', 'w', 'Position', [100, 100, 760, 560]);
-hold on;
-for group_index = 1:group_count
-    trial = representative_trials{group_index};
-    velocity_error = hypot( ...
-        trial.follower_vx_map_ms - trial.leader_vx_map_ms, ...
-        trial.follower_vy_map_ms - trial.leader_vy_map_ms);
-    plot(trial.time_s, velocity_error, '-', ...
-        'Color', colors(group_index, :), 'LineWidth', line_width);
-end
-box on;
-grid on;
-xlabel('Time (s)');
-ylabel('Velocity error (m/s)');
-legend_handle = legend(labels, 'Location', 'best');
-set(legend_handle, 'Box', 'off', 'FontName', 'Times New Roman', ...
-    'FontSize', font_size);
-set(gca, 'FontName', 'Times New Roman', 'FontSize', font_size, ...
-    'LineWidth', 1, 'XColor', 'k', 'YColor', 'k');
-export_comp_figure(fig, output_dir, 'environment_compensation_velocity_error');
-end
-
-
-function export_comp_figure(fig, output_dir, base_name)
-% 同时导出 PNG 和（Windows 下）EMF，并关闭图窗。
-exportgraphics(fig, fullfile(output_dir, [base_name, '.png']), 'Resolution', 300);
-if ispc
-    exportgraphics(fig, fullfile(output_dir, [base_name, '.emf']), ...
-        'ContentType', 'vector');
-end
-close(fig);
 end
 
 
