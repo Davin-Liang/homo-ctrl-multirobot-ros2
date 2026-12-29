@@ -5,8 +5,8 @@
     duration: 45.0
     out_dir: ""
     radius: 1.0
-    mode: "real"
-    tag: "6d_map_hpc_artstein(only_fora)"
+    mode: "sim"
+    tag: "6d_map_hpc_artstein(no_art_no_fora)"
     # 控制器节点名：用于读取参数并写入 metadata.yaml；可直接取消下列任一行的注释。
     # 原版 4D: "formation_control_node"
     # 4D Artstein: "formation_control_node_4d_artstein"
@@ -19,7 +19,8 @@
     controller: "6d_map_hpc_artstein"
     # ekf_tf 
     # mocap
-    state_source: "mocap"
+    # sim_odom
+    state_source: "sim_odom"
     triggered_recording: false
     experiment_start_topic: "/experiment/start"
     experiment_stop_topic: "/experiment/stop"

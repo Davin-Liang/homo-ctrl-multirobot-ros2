@@ -1,0 +1,92 @@
+{
+  "mode": "move",
+  "target": 0.15,
+  "namespace": "/robot2",
+  "trials": 5,
+  "hold_seconds": 3.0,
+  "settle_seconds": 2.0,
+  "mocap_timeout": 0.2,
+  "max_stale": 5.0,
+  "publish_hz": 50.0,
+  "max_gap_in_phase": 0.0,
+  "out_dir": "",
+  "completed": true,
+  "skipped_trials": [],
+  "mocap_gaps": [
+    {
+      "trial": 1,
+      "phase": "settle",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 1,
+      "phase": "hold",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 1,
+      "phase": "stop",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 2,
+      "phase": "settle",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 2,
+      "phase": "hold",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 2,
+      "phase": "stop",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 3,
+      "phase": "settle",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 3,
+      "phase": "hold",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 3,
+      "phase": "stop",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 4,
+      "phase": "settle",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 4,
+      "phase": "hold",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 4,
+      "phase": "stop",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 5,
+      "phase": "settle",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 5,
+      "phase": "hold",
+      "max_gap_s": 0.0
+    },
+    {
+      "trial": 5,
+      "phase": "stop",
+      "max_gap_s": 0.0
+    }
+  ]
+}

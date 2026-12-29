@@ -27,7 +27,7 @@
     # 控制器模型质量调参值，非实际质量。
     mass: 2.18
     # 偏航转动惯量调参值。
-    I: 0.10965 # 0.00965
+    I: 0.00965 # 0.00965 0.10965
     # 是否启用齐次控制升级。
     use_hpc: true
     # 控制循环频率（Hz）。
@@ -35,9 +35,9 @@
     # HPC 变换系数下限。
     hpc_c_min: 0.5
     # 是否强制使用指定齐次度；false 时自动使用理论 nu_min。
-    use_hpc_nu_override: false
+    use_hpc_nu_override: true
     # 高级实验参数：指定的齐次度。启用后必须位于自动理论区间 [nu_min, nu_max]。
-    hpc_nu_override: -1.0
+    hpc_nu_override: -0.1
     # 初始 LPC 极点下界。
     initial_min_lambda: 2.5
     # 离散编队点切换后重建   HPC 使用的 LPC 极点下界。
@@ -51,12 +51,12 @@
     # 是否启用 Artstein 输入延迟补偿；false 时跳过命令历史积分与 Td 外推。
     enable_artstein_compensation: false
     # 额外前向预测时域（s）；小于等于 0 时沿用 max(tau, tau_yaw)。
-    forward_prediction_horizon: 0.3
+    forward_prediction_horizon: 0.35
     # 是否启用 tau/tau_yaw 前向预测；false 时仍保留 Artstein Td 延迟补偿。
-    enable_forward_prediction: true
+    enable_forward_prediction: false
     # 是否外推 Leader 参考位姿；false 时直接用当前实测 Leader 位姿作为
     # Follower 参考，Follower 自身的 Artstein 补偿与前向预测不受影响。
-    enable_leader_prediction: true
+    enable_leader_prediction: false
     # Leader 常速度外推时长选择：
     #   auto       —— 按 enable_artstein_compensation / enable_forward_prediction 叠加（原行为）
     #   forward    —— 只用 forward_prediction_horizon
@@ -68,15 +68,15 @@
     # 机器人中心到车轮距离（m）。
     base_radius: 0.11
     # 单个车轮最大角速度（rad/s）。
-    wheel_max_omega: 20.0
+    wheel_max_omega: 30.0
     # 最大线加速度（m/s²）。
-    max_linear_accel: 0.6
+    max_linear_accel: 0.8
     # 最大角加速度（rad/s²）。
-    max_angular_accel: 1.0
+    max_angular_accel: 1.5
     # 最大线速度（m/s）。
     max_linear_vel: 0.45
     # 最大角速度（rad/s）。
-    max_angular_vel: 0.4
+    max_angular_vel: 0.6
     # 非零命令最小速度（m/s）；0 表示关闭。
     min_cmd_vel: 0.07
     # 是否叠加由 Leader /cmd_vel 差分得到的一次性线速度前馈。

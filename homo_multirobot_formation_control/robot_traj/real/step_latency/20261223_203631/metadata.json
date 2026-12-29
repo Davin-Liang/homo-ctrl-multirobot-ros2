@@ -1,0 +1,26 @@
+{
+  "namespace": "/robot2",
+  "sequence": "0.0,0.3,0.6,0.3,0.0",
+  "trials": 1,
+  "hold_seconds": 5.0,
+  "settle_seconds": 2.0,
+  "cmd_rate": 20.0,
+  "mocap_timeout": 0.2,
+  "baseline_window": 0.2,
+  "onset_fraction": 0.1,
+  "target_fraction": 0.9,
+  "plot_window_seconds": 2.0,
+  "out_dir": "",
+  "stages": [
+    0.0,
+    0.3,
+    0.6,
+    0.3,
+    0.0
+  ],
+  "completed": true,
+  "cmd_topic": "/robot2/cmd_vel",
+  "mocap_topic": "/robot2/mocap/twist",
+  "latency_definition": "time from first cmd_vel publish of a speed change to the first motion-capture velocity sample crossing the given fraction of the step from the measured pre-change speed to the commanded target; uses local receive time, so it includes motion-capture and ROS transport latency",
+  "note": "stage -1 is the pre-trial zero-speed settle interval"
+}

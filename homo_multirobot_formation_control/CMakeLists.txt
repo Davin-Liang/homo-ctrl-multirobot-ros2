@@ -279,6 +279,7 @@ install(PROGRAMS
   scripts/virtual_leader_circle.py
   scripts/measure_motor_latency.py
   scripts/measure_mocap_velocity_model.py
+  scripts/measure_mocap_step_latency.py
   scripts/experiment_trial_coordinator.py
   scripts/measure_cross_machine_delay.py
   scripts/sim_motor_delay.py
@@ -312,6 +313,10 @@ if(BUILD_TESTING)
   add_test(NAME test_record_trajectory_yaml
     COMMAND ${Python3_EXECUTABLE} -m pytest -q
     ${CMAKE_CURRENT_SOURCE_DIR}/test/test_record_trajectory_yaml.py)
+
+  add_test(NAME test_measure_mocap_step_latency
+    COMMAND ${Python3_EXECUTABLE} -m pytest -q
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_measure_mocap_step_latency.py)
 
   add_test(NAME test_experiment_trial_core
     COMMAND ${Python3_EXECUTABLE} -m pytest -q

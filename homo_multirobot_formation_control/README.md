@@ -512,6 +512,46 @@ ros2 run homo_multirobot_formation_control measure_mocap_velocity_model.py \
 
 默认读 `/robot2/mocap/twist`、向 `/robot2/cmd_vel` 发布；可用 `--namespace /robot1` 切换。每次运行写入 `robot_traj/real/model_identification/<timestamp>/` 下的 `samples.csv`、`fit_summary.csv`、`metadata.json` 和 `comparison.png`。`--target` 必填；动捕超时、异常和脚本结束都会发布零速度。
 
+### measure_mocap_step_latency — 动捕速度阶梯时延测试
+
+测试前清空场地，确认仅待测机器人可运动。脚本按 `0 → 0.3 → 0.6 → 0.3 → 0 m/s`
+的阶梯速度循环发送 `/robot2/cmd_vel`，每个台阶保持 3 s，每轮前先零速稳定 2 s，
+默认重复 5 轮。每次 `cmd_vel` 发布都会记录时间，每个台阶的首次发布标记为
+`is_edge=true`。时延定义为该首次发布到动捕速度首次越过“命令前实测初速 → 目标速度”
+阶跃的 10% / 90% 的时刻；测量使用本机接收动捕消息的时间，因此包含动捕、DDS 和
+本机处理时延。
+
+```bash
+# 默认序列 0 -> 0.3 -> 0.6 -> 0.3 -> 0，重复 5 轮
+ros2 run homo_multirobot_formation_control measure_mocap_step_latency.py \
+  --namespace /robot2
+
+# 自定义序列与参数
+ros2 run homo_multirobot_formation_control measure_mocap_step_latency.py \
+  --namespace /robot2 --sequence "0,0.3,0.6,0.3,0" \
+  --trials 3 --hold-seconds 3.0 --settle-seconds 2.0
+```
+
+默认读 `/robot2/mocap/twist`、向 `/robot2/cmd_vel` 发布；`--sequence` 支持逗号或空格
+分隔的非负前进速度（末尾非零时会自动补一个 0 台阶）。`--cmd-rate` 控制指令重发频率
+（默认 20 Hz），`--onset-fraction` / `--target-fraction` 控制 10% / 90% 阈值，
+`--baseline-window` 控制命令前实测初速的取窗口中位数，`--mocap-timeout` 超时会报错并
+停车。运行结束或异常时都会发布零速度。
+
+每次运行写入 `robot_traj/real/step_latency/<timestamp>/`：
+
+- `commands.csv` — 每次 `cmd_vel` 的发送时刻（`elapsed_s` 为轮内相对时间，`is_edge` 标记台阶首条命令）
+- `samples.csv` — 动捕速度样本（`elapsed_s` 与命令时刻使用同一单调时钟）
+- `latency_trials.csv` / `latency_summary.csv` — 每轮每次换速的 10%/90% 时延与统计
+- `sequence.png` — 指令阶梯、动捕速度及每次换速命令的发送时刻
+- `step_latency.png` — 各速度变化相对命令时刻的响应曲线与 10%/90% 阈值线
+- `latency_summary.png` — 各速度变化的时延均值柱状图
+- `metadata.json` — 本次运行的参数与时延定义
+
+时延阈值以命令发布前 0.2 s 内的动捕速度中位数作为初速，目标取命令值。若某个台阶在
+保持时间内无法达到目标比例（例如认为 0.6 m/s 实际达不到），该项记为缺失；可用
+`--target-fraction` 降低比例或增大 `--hold-seconds` 后重测。
+
 ### 实物实验自动归位与同步录制
 
 先启动动捕和两台实车 bringup。编辑仓库内的

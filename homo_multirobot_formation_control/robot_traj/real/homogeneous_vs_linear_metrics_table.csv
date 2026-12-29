@@ -1,0 +1,4 @@
+condition,full_position_mae,steady_position_mae,full_yaw_rms,steady_yaw_rms,full_velocity_mae,steady_velocity_mae
+中文指标,全程位置误差 MAE (m),末 10 s 位置误差 MAE (m),全程相对航向 RMS (rad),末 10 s 相对航向 RMS (rad),全程速度差 MAE (m/s),末 10 s 速度差 MAE (m/s)
+齐次控制,0.1617 ± 0.0024,0.0565 ± 0.0005,0.0631 ± 0.0046,0.0483 ± 0.0049,0.0696 ± 0.0005,0.0322 ± 0.0007
+线性控制,0.3079 ± 0.0034,0.2253 ± 0.0046,0.0909 ± 0.0030,0.0926 ± 0.0086,0.1259 ± 0.0010,0.1010 ± 0.0043
