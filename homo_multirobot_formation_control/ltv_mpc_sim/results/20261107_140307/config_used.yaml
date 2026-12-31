@@ -1,0 +1,42 @@
+seed: 20261107
+
+model:
+  dt: 0.05
+  delay: 0.35
+  tau: [0.43, 0.43, 0.43]
+  quadrature_order: 5
+
+mpc:
+  horizon: 20
+  horizons: [20, 30, 40]
+  q: [80.0, 80.0, 16.0, 8.0, 8.0, 4.0]
+  q_terminal: [400.0, 400.0, 60.0, 14.0, 14.0, 7.0]
+  r: [0.18, 0.18, 0.10]
+  r_delta: [1.8, 1.8, 0.7]
+  osqp:
+    eps_abs: 1.0e-5
+    eps_rel: 1.0e-5
+    max_iter: 4000
+    polish: true
+
+constraints:
+  command_abs: [0.45, 0.45, 0.8]
+  command_rate: [2.0, 2.0, 2.0]
+  actual_velocity_rate: [0.6, 0.6, 1.0]
+
+formation:
+  point_count: 4
+  radius: 1.0
+
+leader:
+  circle_radius: 0.6
+  linear_speed: 0.25
+
+simulation:
+  duration: 24.0
+  tail_window: 10.0
+  initial_follower_state: [-0.2, -0.6, 0.4, 0.0, 0.0, 0.0]
+
+output:
+  root: results
+  language: en

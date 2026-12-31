@@ -1,0 +1,11 @@
+started_at: '2026-11-07T14:01:30.749602'
+seed: 20261107
+git_commit: 9732ccaaabd0939338a014f46152731b73b04f0e
+git_dirty: true
+python: 3.10.12
+numpy: 2.2.6
+scipy: 1.15.3
+osqp: 1.1.1
+matplotlib: 3.10.9
+suite: main
+config_sha256: ff149aaa9844cf1331efc972c02867726de51509b565a001c9beff7606d0cb21
